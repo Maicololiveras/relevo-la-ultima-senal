@@ -1,0 +1,104 @@
+import type { Actor, Game, Hero } from './game.ts'
+import { relay, type Enemy } from './levels.ts'
+import { height, spawn } from './physics.ts'
+
+export type Shot = {x:number,y:number,vx:number,vy:number,weapon:number,hostile:boolean,hero?:Hero,demon?:boolean,life?:number,hits?:Enemy[]}
+const guns = [
+  {speed:7,delay:9,life:45,damage:1},
+  {speed:6,delay:22,life:32,damage:1},
+  {speed:22,delay:19,life:17,damage:3},
+  {speed:4,delay:3,life:14,damage:2},
+  {speed:3.6,delay:34,life:78,damage:6}
+]
+export function fire(g:Game,a:Actor) {
+  const p=a.player, gun=guns[a.weapon]
+  if(p.shoot) return
+  p.shoot=gun.delay
+  g.events.push(`shot${a.weapon}`)
+  const angles=a.weapon===1?[-0.32,-0.16,0,0.16,0.32]:[0]
+  for(const angle of angles) {
+    const c=Math.cos(angle), s=Math.sin(angle)
+    g.shots.push({x:p.x,y:p.y-height(a)/2,vx:(p.ax*c-p.ay*s)*gun.speed,
+      vy:(p.ay*c+p.ax*s)*gun.speed,weapon:a.weapon,hero:a.hero,demon:p.demon>0,hostile:false,life:gun.life})
+  }
+}
+export function die(g:Game,a:Actor) {
+  if(g.ending) return
+  g.events.push('death')
+  if(--g.lives===0) { g.ending='Game Over'; return }
+  a.player=spawn(g.checkpoint)
+  a.player.invuln=90
+  if(!g.partner && g.bridge) relay(g,false)
+}
+export function hurt(g:Game,a:Actor,shot?:Shot) {
+  const p=a.player
+  if(g.ending || p.invuln || p.shield) return
+  if(shot && a.hero==='Muro' && p.crouch && !p.guardCooldown && shot.vx*p.facing<0) {
+    p.guardCooldown=120; g.events.push('shield'); return
+  }
+  if(p.wounded) { die(g,a); return }
+  p.wounded=true; p.invuln=90; p.hurt=true
+  g.events.push('hit')
+}
+function damage(g:Game,e:Enemy,b:Shot) {
+  if(e.hp<=0) return
+  e.hp-=guns[b.weapon].damage*(b.demon?2:1)
+  if(e.hp<=0) {
+    g.events.push('boom'); g.score+=100
+  }
+}
+function hitRelay(g:Game,b:Shot,radius:number) {
+  for(const o of g.items) {
+    if(o.active || (o.kind!=='on' && o.kind!=='off')) continue
+    if(Math.hypot(o.x-b.x,o.y-b.y)<=radius) {
+      relay(g,o.kind==='on',b.hero)
+      return
+    }
+  }
+}
+function advance(g:Game,b:Shot,actors:Actor[]) {
+  // Start inside the shooter and sample the entire segment, including the muzzle.
+  const steps=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy)))
+  for(let n=0;n<steps;n++) {
+    b.x+=b.vx/steps; b.y+=b.vy/steps
+    if(b.x<0 || b.x>g.width || b.y<0 || b.y>216) return false
+    const wall=g.solids.find(s=>s.kind==='solid' && b.x>=s.x && b.x<=s.x+s.w && b.y>=s.y && b.y<=s.y+s.h)
+    if(wall) {
+      if(wall.breakable && !b.hostile) {
+        g.solids=g.solids.filter(s=>s!==wall)
+        g.events.push('break')
+      }
+      return false
+    }
+    if(b.hostile) {
+      for(const a of actors) {
+        const p=a.player
+        if(Math.abs(p.x-b.x)<=6 && b.y>=p.y-height(a) && b.y<=p.y) {
+          hurt(g,a,b); return false
+        }
+      }
+      continue
+    }
+    hitRelay(g,b,9)
+    for(const e of g.enemies) {
+      if(e.hp<=0 || Math.abs(e.x-b.x)>9 || b.y<e.y-24 || b.y>e.y || b.hits?.includes(e)) continue
+      if(b.weapon===4) return false
+      damage(g,e,b)
+      if(b.weapon!==2) return false
+      ;(b.hits??=[]).push(e)
+    }
+  }
+  return b.life===undefined || --b.life>0
+}
+export function projectiles(g:Game,actors:Actor[]) {
+  g.shots=g.shots.filter(b=>{
+    if(advance(g,b,actors)) return true
+    if(!b.hostile && b.weapon===4) {
+      g.events.push('boom')
+      hitRelay(g,b,42)
+      for(const e of g.enemies) if(Math.hypot(e.x-b.x,e.y-12-b.y)<42) damage(g,e,b)
+    }
+    return false
+  })
+  g.enemies=g.enemies.filter(e=>e.hp>0)
+}

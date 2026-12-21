@@ -1,0 +1,96 @@
+#touch { display: none }
+
+@media (pointer: coarse) {
+  body { grid-template-columns: minmax(0, 1fr) }
+  main { max-width: 100% }
+  main:has(#touch:not([hidden])) footer { display: none }
+  #hud, #hint { font-size: max(10px, 1.8cqw); gap: 1px; line-height: 1.1 }
+  #points { margin-left: auto }
+  #hint { bottom: auto; top: 18%; max-width: 64%; background: #050c15ad }
+
+  /* Keep only the actual targets interactive, not the transparent playfield. */
+  #touch:not([hidden]) {
+    --stick: clamp(66px, 15cqw, 116px);
+    --action: clamp(44px, 8cqw, 66px);
+    --edge: 2cqw;
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  #touch button {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    position: absolute;
+    width: var(--action);
+    height: var(--action);
+    bottom: var(--edge);
+    opacity: .4;
+    background: #03132294;
+    border: 1.5px solid #d5faff;
+    border-radius: 50%;
+    color: white;
+    font: 800 clamp(10px, 1.65cqw, 14px)/1 system-ui;
+    text-shadow: 0 1px 2px black;
+    padding: 0;
+    transition: opacity 90ms;
+  }
+  #touch button:hover { outline: none }
+  #touch button:focus-visible { outline: 2px solid var(--signal); opacity: .9 }
+  #touch :is(.touch-move, .touch-aim) {
+    width: var(--stick);
+    height: var(--stick);
+    --radius: calc(var(--stick) * .205);
+    background: radial-gradient(circle, transparent 56%, #aefffd33 58%, transparent 61%), #06152442;
+    color: transparent;
+    text-shadow: none;
+    opacity: .34;
+  }
+  #touch .touch-move { left: var(--edge) }
+  #touch .touch-aim { right: var(--edge) }
+  #touch :is(.touch-move, .touch-aim)::before {
+    content: '◀　　　 ▶';
+    color: #dcfffa;
+    white-space: pre;
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%,-50%);
+    font: bold calc(var(--stick) * .14)/2.25 monospace;
+  }
+  #touch .touch-aim::before { content: '↑\A←　　　 →\A↓' }
+  #touch :is(.touch-move, .touch-aim)::after {
+    content: '';
+    position: absolute;
+    width: calc(2 * var(--radius));
+    aspect-ratio: 1;
+    left: clamp(var(--radius), var(--x, 50%), 100% - var(--radius));
+    top: clamp(var(--radius), var(--y, 50%), 100% - var(--radius));
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #b1fff0a8;
+    box-shadow: inset 0 0 0 2px #d6fffb;
+    pointer-events: none;
+  }
+  #touch .touch-weapon { left: calc(var(--stick) + 2 * var(--edge)) }
+  #touch .touch-power { left: calc(var(--stick) + 2 * var(--edge) + var(--action) + 4px) }
+  #touch .touch-jump { right: calc(var(--stick) + 2 * var(--edge)); border-color: #80ffd6 }
+  #touch .touch-skill { right: calc(var(--stick) + 2 * var(--edge)); bottom: calc(var(--edge) + var(--action) + 5px); border-color: #ffe1a3 }
+  #touch button:active { opacity: .84 }
+}
+@media (max-width: 460px) {
+  #touch .touch-power { left: calc(var(--stick) + 2 * var(--edge)); bottom: calc(var(--edge) + var(--action) + 5px) }
+  #touch button:not(.touch-move, .touch-aim) { font-size: 9px }
+}
+@media (max-height: 620px) and (max-width: 960px) {
+  main { padding: 2px 0 }
+  main:has(#touch:not([hidden])) { width: min(98vw, calc((100svh - 54px) * 16 / 9)) }
+  header { justify-content: center }
+  h1 { display: none }
+  .screen { margin: 5px 0 }
+  nav button { padding: 6px 3px; font-size: 10px }
+  .screen:has(.selector:not([hidden])) { min-height: 325px }
+}

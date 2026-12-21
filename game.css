@@ -1,0 +1,102 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; --signal: #82ffbf; --gold: #ffda73; font: 16px/1.4 Consolas, monospace; background: #060d13; color: #ecf7fb }
+body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 25%, #133038, transparent 70%) }
+main { width: min(96vw, 141vh, 1344px); padding: 12px 0 }
+header, nav, #hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+nav { justify-content: center; gap: 0 clamp(4px,1vw,18px); font: 500 .9rem system-ui }
+h1 { margin: 0; color: var(--signal); font: italic 1000 1.7rem system-ui; letter-spacing: -.06em }
+h1 span { color: #bed6e0; font: bold .8rem monospace; letter-spacing: .1em; text-transform: uppercase }
+button { cursor: pointer; color: #c5d6e2; background: none; padding: 5px 6px; font: inherit; border: 0 }
+:where(nav, #panel, dialog) button { min-height: 44px; overflow-wrap: anywhere }
+button:disabled { color: #90a3b4; cursor: default }
+button[aria-pressed=true] { color: #fff }
+button:focus-visible, canvas:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px }
+.primary { color: var(--signal); font: 800 clamp(18px,2.1cqw,28px)/1.2 system-ui; letter-spacing: .01em }
+.primary:focus-visible { outline: none; text-decoration: underline 2px; text-underline-offset: .3em }
+@media (hover: hover) {
+  :where(nav, #panel, dialog) button:hover:enabled { color: white; text-decoration: underline; text-underline-offset: .3em }
+  .agent:hover:enabled svg { opacity: 1 }
+}
+:where(nav, #panel, dialog) button:active:enabled { color: var(--gold) }
+
+/* Let wrapped menus size the screen instead of scrolling inside the canvas. */
+.screen { position: relative; display: grid; grid-template-columns: minmax(0,1fr); margin: 14px 0; container-type: inline-size }
+canvas, #panel { grid-area: 1 / 1 }
+canvas { display: block; width: 100%; align-self: center; image-rendering: pixelated }
+#panel { position: relative; display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; align-content: center; text-align: center; background: #050d19e8; gap: 1cqw; padding: max(12px,2cqw); font: clamp(14px,1.5cqw,20px)/1.4 system-ui }
+h2, p { margin: 0 }
+h2 { font: 800 clamp(21px,3.1cqw,42px)/1.15 system-ui; text-transform: uppercase; letter-spacing: .025em; color: var(--gold) }
+#panel p { max-width: 60ch; color: #c5d6e2; text-wrap: balance }
+#panel.selector { background: radial-gradient(ellipse at 50% 34%, #16253a, #080e1b 75%); gap: clamp(6px,.9cqw,14px) }
+.agents { width: min(100%, max(440px,78cqw), 1000px); display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1cqw }
+.agent { display: grid; place-items: center; padding: 0; gap: 5px; color: #a5b6ca; font: 700 clamp(15px,1.65cqw,22px)/1.25 system-ui }
+.agent svg { display: block; width: min(100%,max(115px,17cqw)); aspect-ratio: 1; height: auto }
+.agent[aria-pressed=false] svg { opacity: .7 }
+.agent[aria-pressed=true] { color: var(--gold) }
+@media (prefers-reduced-motion: no-preference) {
+  .agent svg { transition: opacity .15s, transform .15s }
+  .agent[aria-pressed=true] svg { transform: translateY(-3px) }
+}
+.agent:focus-visible svg { opacity: 1 }
+.agent::after { content: ""; width: 1.6em; height: 3px }
+.agent[aria-pressed=true]::after { background: var(--gold) }
+.stats, .options, #wardrobe, #wardrobe > div { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; column-gap: clamp(6px,1.6cqw,24px) }
+.stats { color: #acdcca; font: clamp(12px,1.25cqw,17px)/1.5 Consolas, monospace; row-gap: 3px }
+.stats span { white-space: nowrap }
+#wardrobe, .options { font-size: clamp(14px,1.4cqw,18px) }
+#wardrobe span { font-size: .92em; color: #b4c2d1 }
+#wardrobe > div:last-child button:enabled { color: var(--gold) }
+.options .primary { flex-basis: 100% }
+
+#hud, #hint { position: absolute; font-weight: bold; font-size: 1.65cqw; color: #fff; background: #050c15df; padding: .45em .8em; pointer-events: none }
+#hud { inset: 0 0 auto; border-bottom: 1px solid #365164 }
+#points { color: var(--signal) }
+#status, #points { white-space: pre-wrap; font-variant-numeric: tabular-nums }
+@container (max-width: 580px) {
+  #hud { padding: 3px 7px }
+  #status, #points { font-size: 10px }
+}
+#hint { bottom: 1%; left: 50%; transform: translateX(-50%); text-align: center; width: max-content; max-width: 94%; color: #ffe19a }
+footer { color: #a5b9c7; text-align: center; font-size: .85rem }
+dialog { background: #0b1523; border: 0; width: min(95vw,640px); color: inherit; padding: clamp(18px,4vw,36px); font: .95rem/1.5 system-ui }
+dialog::backdrop { background: #01060cd9 }
+dialog p, dialog li { margin: .8em 0; color: #c5d6e2 }
+dialog button { color: var(--signal); font-weight: 600 }
+#book ul { list-style: none; padding: 0 }
+#bindings { display: flex; flex-wrap: wrap; column-gap: 12px; margin: 1em 0 }
+#bindings button { color: #d7e6f4; font-weight: 500 }
+#notice { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); color:#ffda73; background:#0e162cee; padding:.5em; text-align:center; pointer-events:none }
+#panel.cinema { position: absolute; inset: 0; background: #02050b }
+.cinema video { position: absolute; inset: 0; width: 100%; height: 100%; mask-image: radial-gradient(ellipse 45% 32% at top right, #0003, #000) }
+#panel.cinema p { position: absolute; bottom: 5%; color: white; background: #050818dc; padding: .5em 1em }
+.cinema button { position: absolute; top: 4%; right: 3%; color: white }
+@media (max-width: 960px) {
+  header { justify-content: center; row-gap: 0 }
+  nav { font-size: .82rem }
+}
+@media (max-width: 760px) {
+  main { width: 98vw }
+  nav button { padding-inline: 3px }
+  footer { font-size: .8rem }
+}
+@media (max-height: 620px) and (max-width: 960px) {
+  nav button { min-height: 36px }
+  #panel.selector { gap: 4px; padding-block: 8px }
+  .selector button:not(.agent) { min-height: 38px }
+}
+#watch { color: var(--gold) }
+#trailer { padding: 0; width: min(96vw, calc((100svh - 58px) * 16 / 9)); text-align: center }
+#trailer video { display: block; width: 100%; aspect-ratio: 16/9; background: #000 }
+#rescues { color: var(--gold) }
+.screen:has(#panel[hidden]) canvas { cursor: crosshair }
+@media (max-height: 420px) and (min-width: 500px) {
+  main .screen:has(.selector:not([hidden])) { min-height: 0 }
+  .screen:has(.selector:not([hidden])) canvas { display: none }
+  main:has(.selector:not([hidden])) footer { display: none }
+  #panel.selector { font-size: 13px }
+  .agent svg { width: min(100%,22svh) }
+  .selector .options { column-gap: 3px }
+  .selector .options button { padding-inline: 3px }
+  .options .primary { flex-basis: auto }
+}
+[hidden] { display: none !important }

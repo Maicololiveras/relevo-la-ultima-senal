@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RELEVO · La última señal</title>
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="touch.css">
+<main>
+  <header><h1>RELEVO <span>La última señal</span></h1>
+    <nav aria-label="Partida">
+      <button id="watch" hidden>▶ Tráiler</button>
+      <button id="mute" aria-pressed="false">Silenciar</button>
+      <button id="shake" aria-pressed="true">Vibración: sí</button>
+      <button id="settings">Controles</button>
+      <button id="awards">Logros</button>
+      <button id="pause" disabled>Pausa</button>
+    </nav>
+  </header>
+  <div class="screen">
+    <canvas width="384" height="216" tabindex="0" aria-label="RELEVO, juego de acción lateral"></canvas>
+    <div id="hud" hidden><span id="status"></span><span id="rescues"></span><span id="points"></span></div>
+    <div id="hint" hidden></div>
+    <output id="notice" hidden></output>
+    <section id="panel" aria-live="polite"><h2>Conectando…</h2></section>
+    <div id="touch" hidden></div>
+  </div>
+  <footer id="help">← → Elegir agente · Enter Confirmar · Esc Volver</footer>
+  <dialog id="keys"><h2>Controles</h2><div id="bindings"></div>
+    <p>J1: apuntá al objetivo sobre el juego y mantené el clic derecho para disparar en ocho direcciones.</p>
+    <p>1–5: armas · 6–8: poderes de frutas</p>
+    <p>Maix · Habilidad: modo demonio. F por defecto, X en mando o J2, o tocá Demonio. Dura 6 s y se recarga en 12 s.</p>
+    <p>Táctil: deslizá el mando izquierdo para correr y el derecho para apuntar y disparar. Podés usarlos al mismo tiempo.</p>
+    <p>J2: V/N mover · C correr · B agacharse · G saltar · X habilidad. Teclado numérico: 8/2/4/6 apuntar · 0 disparar · 7 arma · 9 poder.</p>
+    <p>Mando: palancas para mover y apuntar · A salto · B agacharse · X habilidad · LT correr · RT disparar · LB arma · RB poder · Start pausa. En dúo el primer mando controla a J2.</p>
+    <button id="close">Volver</button></dialog>
+  <dialog id="book"><h2>Logros</h2><ul></ul><form method="dialog"><button>Volver</button></form></dialog>
+  <dialog id="trailer" aria-label="Tráiler de RELEVO">
+    <video controls playsinline preload="none" poster="artifacts/trailer/poster.jpg" src="artifacts/trailer/relevo.mp4" aria-label="RELEVO · La última señal"></video>
+    <form method="dialog"><button>Volver al selector</button></form>
+  </dialog>
+</main>
+<script type="module" src="src/main.js"></script>
+</html>
