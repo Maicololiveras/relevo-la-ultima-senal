@@ -5,7 +5,8 @@ import type { PointerAim } from './input.ts'
 const runSpeed = {Brasa:3, Tiza:2.65, Muro:2.35, Maix:2.65}
 export function spawn(x:number) {
   return {x,y:180,vx:0,vy:0,facing:1 as 1|-1,ax:1,ay:0,grounded:true,crouch:false,hurt:false,wounded:false,relayContact:'',
-    invuln:0,dash:0,shield:0,speed:0,guardCooldown:0,demon:0,demonMeter:0,demonCooldown:0,shoot:0,grace:0,buffer:0,dashed:false}
+    invuln:0,dash:0,shield:0,speed:0,guardCooldown:0,demon:0,demonMeter:0,demonCooldown:0,shoot:0,grace:0,buffer:0,dashed:false,
+    airJump:false,downHeld:false,tapWindow:0,roll:0}
 }
 export const height = (g:Actor) => g.player.crouch ? 12 : 22
 const overlaps = (x:number,s:Solid) => x+6>s.x && x-6<s.x+s.w
@@ -31,13 +32,25 @@ export function move(g:Game, actor:Actor, i:Input & PointerAim, platformDx:numbe
     if(p.grounded && p.y===s.y && overlaps(p.x,s)) carry=platformDx
   }
   const low=g.solids.some(s=>s.kind==='solid' && overlaps(p.x,s) && p.y>s.y && p.y-22<s.y+s.h)
-  p.crouch=low || (i.down && p.grounded)
   const dir=Number(i.right)-Number(i.left)
-  if(dir && !p.dash) p.facing=dir>0?1:-1
+  if(dir && !p.dash && !p.roll) p.facing=dir>0?1:-1
+  if(p.roll && --p.roll===0) p.vx=0
+  if(p.tapWindow) p.tapWindow--
+  if(i.down && !p.downHeld && p.grounded && !p.roll) {
+    if(p.tapWindow) {
+      p.roll=16
+      p.tapWindow=p.buffer=0
+    } else p.tapWindow=16
+  }
+  p.downHeld=i.down
+  p.crouch=low || !!p.roll || (i.down && p.grounded)
 
-  if(i.jump && !actor.jumpHeld) p.buffer=6
+  const pressed=i.jump && !actor.jumpHeld
+  if(pressed && !p.roll) p.buffer=6
   if(p.grounded) p.grace=5
-  if(p.buffer && p.grace && !p.crouch) {
+  const twice=pressed && !p.grounded && p.airJump && !p.dash
+  if(p.buffer && (p.grace || twice) && !p.crouch) {
+    p.airJump=!twice
     p.vy=actor.hero==='Tiza'?-8.7:-7.7
     p.grounded=false; p.buffer=p.grace=0
     g.events.push('jump')
@@ -49,7 +62,9 @@ export function move(g:Game, actor:Actor, i:Input & PointerAim, platformDx:numbe
     p.dash=dash; p.dashed=true; p.grace=0
     g.events.push('dash')
   }
-  if(p.dash) {
+  if(p.roll) {
+    p.vx=p.facing*4
+  } else if(p.dash) {
     p.vx=p.facing*6; p.vy=0
   } else {
     const speed=p.crouch?1.05:(i.run?runSpeed[actor.hero]:1.55)*(p.speed?1.25:1)
@@ -61,7 +76,7 @@ export function move(g:Game, actor:Actor, i:Input & PointerAim, platformDx:numbe
   for(const s of g.solids) {
     if(s.kind!=='solid' || !overlaps(p.x,s) || p.y<=s.y || p.y-height(actor)>=s.y+s.h) continue
     p.x=dx>0?s.x-6:s.x+s.w+6
-    p.vx=p.dash=0
+    p.vx=p.dash=p.roll=0
   }
   const grounded=p.grounded, oldY=p.y
   const gravity=(p.vy<0 && !i.jump ? 0.49 : 0.42) * (g.stage===8 ? 0.7 : 1)
@@ -70,7 +85,7 @@ export function move(g:Game, actor:Actor, i:Input & PointerAim, platformDx:numbe
   for(const s of g.solids) {
     if(!overlaps(p.x,s)) continue
     if(oldY<=s.y && p.y>=s.y) {
-      p.y=s.y; p.vy=0; p.grounded=true; p.dashed=false; p.dash=0
+      p.y=s.y; p.vy=0; p.grounded=true; p.airJump=false; p.dashed=false; p.dash=0
     } else if(s.kind==='solid' && oldY-height(actor)>=s.y+s.h && p.y-height(actor)<s.y+s.h) {
       p.y=s.y+s.h+height(actor); p.vy=0
     }

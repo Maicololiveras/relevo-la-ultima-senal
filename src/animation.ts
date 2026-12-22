@@ -187,7 +187,7 @@ export function hero(c: Canvas, g: Game) {
   if (p.invuln) c.globalAlpha = .76 + .22 * Math.sin(t / 5)
   c.save()
   c.scale(p.facing, 1)
-  if (p.speed || p.dash) {
+  if (p.roll || p.speed || p.dash) {
     c.fillStyle = '#ffd568'
     for (let i = 0; i < 4; i++) c.fillRect(-21 - (t * 2 + i * 7) % 18, -6 - i * 5, p.dash ? 20 : 8, 1)
   }
@@ -195,6 +195,23 @@ export function hero(c: Canvas, g: Game) {
     light(c, -8, -6, 10, '#c769ff')
     c.fillStyle = '#ffdfff'
     c.fillRect(-9, -9, 2, 7 + t % 5)
+  }
+  if (p.roll) {
+    // Fold the crouched pose into a spinning silhouette around the low hitbox.
+    c.translate(0,-7)
+    c.rotate((16-p.roll)*Math.PI/8)
+    c.beginPath()
+    c.arc(0,0,8,0,Math.PI*2)
+    c.fillStyle='#13243a'
+    c.fill()
+    c.clip()
+    c.scale(.62,.72)
+    sprite(c,g.hero,2,2,48,48,-24,-33)
+    c.fillStyle='#82ffbf'
+    c.fillRect(-5,-10,9,2)
+    c.restore()
+    c.restore()
+    return
   }
   sprite(c, g.hero, frame % 4, frame >> 2, 48, 48, -24, -44)
   if (g.hero === 'Muro' && p.crouch && !p.guardCooldown) {
