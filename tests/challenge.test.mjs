@@ -67,3 +67,16 @@ test('bosses alternate their second pattern from the first phase only in Pesadil
   }
   assert.deepEqual(patterns('Arcade'),[2,2]); assert.deepEqual(patterns('Pesadilla'),[2,3])
 })
+
+test('a shell lands on a still target in every mode',()=>{
+  for(const mode of list) for(const gap of [90,150,210]) {
+    const {g,e}=duel(mode,'soldier'); Object.assign(e,{special:21,x:100+gap,home:100+gap}); let hit=false
+    for(let i=0;i<260&&!hit;i++) { g.player.invuln=0; step(g,idle); hit=g.player.wounded }
+    assert.ok(hit,`${mode} ${gap}`)
+  }
+})
+test('resting far away never adds rest',()=>{
+  const {g,e}=duel('Historia','soldier'); Object.assign(e,{special:21,x:900,home:900,cooldown:80}); g.width=2000
+  for(let i=0;i<3600;i++) step(g,idle)
+  assert.ok(e.cooldown<=80,String(e.cooldown))
+})

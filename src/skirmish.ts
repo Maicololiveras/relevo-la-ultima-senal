@@ -121,8 +121,8 @@ const mortar={
     if(e.cooldown) { e.cooldown--; if(distance<84) e.x-=dir*.55; return }
     if(e.charge) {
       if(--e.charge) return
-      const dy=target.player.y-4-(e.y-22)
-      g.shots.push({x:e.x,y:e.y-22,vx:dx/flight,vy:dy/flight-lob*flight/2,fall:lob,weapon:0,hostile:true,life:120})
+      const dy=target.player.y-9-(e.y-22)
+      g.shots.push({x:e.x,y:e.y-22,vx:dx/flight,vy:dy/flight-lob*(flight+1)/2,fall:lob,weapon:0,hostile:true,life:120})
       e.cooldown=115
     } else if(distance<=224 && distance>=56) e.charge=44
     else e.x+=dir*(distance<56?-.7:.4)

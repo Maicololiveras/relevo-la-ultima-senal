@@ -222,9 +222,18 @@ export function step(g:Game,input:Input,secondInput:Input=idle) {
   }
   for(const s of g.solids) if(s.kind==='moving') s.x+=platformDx
   const volley=g.shots.length
-  for(const e of g.enemies) { enemyTick(g,e,actors); pace(g,e) }
+  for(const e of g.enemies) {
+    const rest=e.cooldown
+    enemyTick(g,e,actors)
+    // Distant enemies skip their turn, and so does the pace.
+    if(e.cooldown<rest) pace(g,e)
+  }
   const {shot}=rules[g.mode]
-  if(shot!==1) for(const s of g.shots.slice(volley)) if(s.hostile && s.weapon!==2) { s.vx*=shot; s.vy*=shot }
+  if(shot!==1) for(const s of g.shots.slice(volley)) if(s.hostile && s.weapon!==2) {
+    s.vx*=shot; s.vy*=shot
+    // A slower or faster arc keeps its landing point.
+    if(s.fall) s.fall*=shot*shot
+  }
   const targets=g.enemies
   projectiles(g,actors)
   if(g.stage) {

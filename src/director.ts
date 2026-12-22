@@ -71,7 +71,7 @@ export class Director {
     if(this.left<=0 || lead<(g.stage===1 && !g.interior && !g.operation?760:180) || lead>g.width-520) return
     if(--this.wait>0) return
     this.wait=this.pause()
-    const alive=g.enemies.filter(e=>e.wild && e.hp>0).length+this.arrivals.length
+    const alive=g.enemies.filter(e=>e.wild && e.hp>0 && team.some(p=>Math.abs(p.x-e.x)<440)).length+this.arrivals.length
     const count=Math.min(this.left,this.rules.alive-alive,1+Math.floor(this.rng()*this.rules.pack))
     const high=team.some(p=>p.grounded && p.y<156)
     let came=0

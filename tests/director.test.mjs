@@ -31,7 +31,7 @@ function sweep(g,mode,seed,high=false) {
       if(seen) assert.ok(waiting.has(e) || Math.abs(e.x-x)>90,`sudden at ${e.x-x}`)
       log.push({x:Math.round(e.x),what:e.special??e.kind,air:e.kind==='drone'})
     }
-    assert.ok(g.enemies.filter(e=>e.wild).length<=pressure[mode].alive+(g.interior?3:0))
+    assert.ok(g.enemies.filter(e=>e.wild && Math.abs(e.x-x)<400).length<=pressure[mode].alive+(g.interior?3:0))
     if(i%400===0) g.enemies=g.enemies.filter(e=>!e.wild)
   }
   assert.ok(log.length<=d.left0); return log
@@ -85,4 +85,9 @@ for(const [i,foe] of skirmishers.entries()) test(`${foe.name}: warns, attacks an
   // Running away from the mark beats the falling, diving and lobbed attacks; a jump beats the locked sight.
   const active=run((g,e,t)=>i===2?{jump:e.charge>0&&e.charge<12}:i===3?{left:t%240<120,right:t%240>=120,run:true}:{right:t%240<120,left:t%240>=120,run:true})
   assert.ok(active.hits<still.hits,`${JSON.stringify(still)} ${JSON.stringify(active)}`)
+})
+test('enemies left behind do not stop new arrivals',()=>{
+  const g=mission({...progress(),stage:3},'Brasa',undefined,'Historia'), d=new Director('Historia','sector',dice(3)); g.enemies=[]
+  for(let i=0;i<9000;i++) { const x=300+i*.45; Object.assign(g.player,{x,y:180,grounded:true}); d.tick(g,[[x-144,x+240]]) }
+  assert.ok(g.enemies.length>pressure.Historia.alive*2,String(g.enemies.length))
 })
