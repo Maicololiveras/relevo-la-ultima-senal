@@ -228,7 +228,7 @@ test('advancing under quota pressure keeps either the new sector or the old post
     touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
     const [[slot,raw]]=disk.data, write=disk.setItem
     disk.setItem=(key,value)=>{
-      if(key!==slot && (room==='none' || (room==='post' && disk.data.has(slot)))) throw Error('quota')
+      if(key!==slot && (room==='none' || (room==='post' && disk.data.has(slot)))) throw new DOMException('full','QuotaExceededError')
       write(key,value)
     }
     assert.equal(saves.advance(mode,next),room!=='none',room)
@@ -238,4 +238,11 @@ test('advancing under quota pressure keeps either the new sector or the old post
     assert.equal(reload.canResume(mode,entry),room==='none')
   }
   assert.equal(createCheckpoints(undefined).advance(mode,next),false)
+  // Any other write failure must leave the post untouched, even if removal works.
+  const disk=storage(), saves=createCheckpoints(disk), g=start()
+  touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
+  const before=[...disk.data]
+  disk.setItem=()=>{throw new DOMException('denied','SecurityError')}
+  assert.equal(saves.advance(mode,next),false)
+  assert.deepEqual([...disk.data],before)
 })

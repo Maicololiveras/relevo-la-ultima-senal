@@ -18,6 +18,9 @@ const key=(mode:Mode,id:number,interior:number)=>`relevo.checkpoint.${mode}.${id
 const count=(n:number,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n) && n>=0 && n<=max
 const same=(a:Progress,b:Progress)=>a.stage===b.stage && a.score===b.score && a.saved===b.saved && a.signal===b.signal
 const pickup=(i:Item)=>i.kind==='life' || i.kind==='speed' || i.kind==='shield'
+// Firefox reports the second name.
+const outOfSpace=(error:unknown)=>
+  ['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes((error as {name?:string}|undefined)?.name ?? '')
 const indices=(list:number[],length:number)=>Array.isArray(list) && list.length<=length &&
   list.every((n,i)=>count(n,length-1) && (!i || n>list[i-1]))
 
@@ -133,8 +136,10 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   // Store the next sector, then drop the finished one's post. Returns whether it reached the disk.
   function advance(mode:Mode,entry:Progress):boolean {
     if(!storage) return false
-    try { saveCampaign(storage,mode,entry) } catch {
-      // The post itself may be what fills the quota: trade it for the sector, or put it back.
+    try { saveCampaign(storage,mode,entry) } catch(error) {
+      if(!outOfSpace(error)) return false
+      // The post may be what fills the quota: trade it for the sector, or put it back.
+      // Its own space was just freed, so restoring it cannot exceed the quota.
       const slot=key(mode,0,0)
       let post:string|null=null
       try {
