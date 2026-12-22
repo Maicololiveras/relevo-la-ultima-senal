@@ -1,14 +1,14 @@
-# RELEVO: La última señal · 0.5.2
+# RELEVO: La última señal · 0.5.3
 
 ## [▶ Jugar ahora en el navegador](https://maicololiveras.github.io/relevo-la-ultima-senal/)
 
 Sin descargas ni instalación. En el celular se juega en vertical u horizontal: tocá **⟳** para girar o usar la pantalla completa. La partida se guarda en ese navegador; la que tengas en `127.0.0.1` con el ZIP no se traslada.
 
-El ZIP de 0.5.2 se reemplazó el 22 de diciembre de 2026. Si lo descargaste antes, bajalo de nuevo para tener los puestos de control, los subniveles, El Sol Hueco, la Forja por piezas, las monedas y las voces grabadas.
+**Novedades de la 0.5.3:** apertura, llegadas y finales actuados, cavernas dentro de los niveles, enemigos que llegan al azar, tres dificultades distintas, armas y equipo rebalanceados y controles nuevos para el celular. Las partidas de la 0.5.2 siguen sirviendo.
 
-> **La versión web va más adelante que el ZIP.** Ya tiene la apertura y los finales actuados, las cavernas dentro de los niveles, enemigos al azar y las dificultades nuevas. Se actualiza sola con cada cambio de `main` que pasa las pruebas.
+La versión web se actualiza sola con cada cambio de `main` que pasa las pruebas; puede ir por delante del ZIP.
 
-**Para jugar sin conexión**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
+**Para jugar sin conexión**, descargá **RELEVO-0.5.3-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
 
 ## Usar el ZIP en Windows, macOS o Linux
 
@@ -182,7 +182,7 @@ Mientras Maix recuerda, el combate se detiene. Podés saltar la escena con el bo
 
 ## Alcance de la versión estable
 
-La versión 0.5.2 no incluye un modo 3D jugable. Las cinemáticas y los recuerdos en primera persona forman parte de la campaña 2D. La exploración y el combate con disparos en 3D quedan para una versión futura.
+La versión 0.5.3 no incluye un modo 3D jugable. Las cinemáticas y los recuerdos en primera persona forman parte de la campaña 2D. La exploración y el combate con disparos en 3D quedan para una versión futura.
 
 ## Trabajo futuro · versión 2.0
 

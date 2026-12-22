@@ -1,6 +1,6 @@
 # RELEVO: La última señal — Plan recomendado para el Capítulo II
 
-**Estado: en marcha.** Ya están en el código el registro de la victoria sobre El Sol Hueco, la apertura corta, las entradas de los diez sectores, la galería («Archivo de Maix») y los finales actuados. Siguen pendientes el juego en la web, Arcade Jam y el Capítulo II. El resto del documento conserva la propuesta original. Base de referencia: [0.5.2 · 2127c28](https://github.com/Maicololiveras/relevo-la-ultima-senal/commit/2127c28d107d04ef10b675c14d76bb5c332876e3). Este plan no cambia la versión publicada ni fija una fecha de entrega.
+**Estado: en marcha.** Ya están en el código el registro de la victoria sobre El Sol Hueco, la apertura corta, las entradas de los diez sectores, la galería («Archivo de Maix») y los finales actuados. El juego ya está en la web. Siguen pendientes Arcade Jam y el Capítulo II. El resto del documento conserva la propuesta original. Base de referencia: [0.5.2 · 2127c28](https://github.com/Maicololiveras/relevo-la-ultima-senal/commit/2127c28d107d04ef10b675c14d76bb5c332876e3). Este plan no cambia la versión publicada ni fija una fecha de entrega.
 
 La recomendación es continuar la historia en 3D, no repetir las diez misiones desde otra cámara. Primero hay que guardar el desenlace del capítulo 2D. Después, probar que las decisiones del jugador se sienten en un distrito pequeño antes de construir el resto del mundo.
 
