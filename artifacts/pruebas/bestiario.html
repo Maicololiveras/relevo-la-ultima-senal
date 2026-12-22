@@ -36,6 +36,9 @@
 </main>
 <script type="module">
   import { loadArt, hero, enemy } from '/src/animation.js'
+  import { giantMission, drawGiant } from '/src/giant.js'
+  import { drawPiece } from '/src/equipmentArt.js'
+  import { pieces } from '/src/wardrobe.js'
   import { create } from '/src/game.js'
   import { enemy as spawn } from '/src/levels.js'
   import { foes } from '/src/foes.js'
@@ -97,6 +100,39 @@
   }
 
   await loadArt()
+  const rolls=section('rodadas','Modo bolita · doble S','#ffdb77')
+  for(const name of ['Brasa','Tiza','Muro','Maix']){
+    const g=create(name)
+    rolls(name,80,(c,t)=>{
+      const f=t%60
+      const roll=f>=14 && f<46 ? 16-Math.floor((f-14)/2) : 0
+      g.tick=t
+      Object.assign(g.player,{x:Math.round(-21+42*Math.min(1,Math.max(0,(f-14)/32))),y:0,
+        roll,crouch:!!roll||f>=9&&f<12, vx:roll?4:0})
+      hero(c,g)
+    })
+  }
+  const giant=section('gigante','El Sol Hueco · jefe oculto','#ff7699')
+  for(const phase of [1,2,3]){
+    const g=giantMission('Maix',undefined,'Arcade')
+    const e=g.enemies[0]
+    giant('Fase '+phase,384,(c,t)=>{
+      c.translate(-192,-100)
+      g.tick=t
+      Object.assign(e,{phase,hp:e.maxHp*(4-phase)/3,ax:95,ay:phase===2?34:12,charge:Math.max(0,36-t%90)})
+      drawGiant(c,g,e)
+      g.player.x=66
+      hero(c,g)
+    },false)
+  }
+  const ambush=section('refuerzos','Calabozos · refuerzos variables','#91e6ff')
+  for(const [kind,label] of [['zombie','Zombi'],['alien','Alienígena'],['soldier','Soldado']]){
+    const e=spawn(kind,0,0)
+    e.ax=1
+    ambush(label,76,(c,t)=>{pose(e,t); enemy(c,e,{tick:t,bridge:1})})
+  }
+  const gear=section('equipo','Forja · equipo mejorado','#82ffbf')
+  for(const [i,piece] of pieces.entries())gear(piece.name,60,(c,t)=>drawPiece(c,piece.id,i%6,4,t),false)
   const finale = section('final', 'Voz del Vacío · tres fases', '#ff816e')
   ;['I · Despertar','II · Coraza','III · Catedral de hueso'].forEach((name,i)=>{
     const e = spawn('beast',0,0)
