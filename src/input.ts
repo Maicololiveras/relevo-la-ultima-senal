@@ -26,6 +26,9 @@ function load(view: Window): typeof defaults {
   return defaults;
 }
 
+// The camera scrolls horizontally only. Y is already in world coordinates.
+export type PointerAim = { pointer?: { dx:number, y:number } };
+
 export class Controls {
   private enabled = false;
   private held = new Set<string>();
@@ -111,23 +114,17 @@ export class Controls {
   read(origin?: {x:number, y:number}) {
     // A complete down/up between ticks still gets one frame.
     const pressed = (code: string) => this.held.has(code) || this.taps.has(code);
-    const state = {} as Record<Action,boolean> & { weapon: number, power: number };
+    const state = {} as Record<Action,boolean> & PointerAim & { weapon: number, power: number };
     for (const action of actions) state[action] = pressed(this.bindings[action]);
     const mouse = this.mouse;
     if (mouse && this.canvas) {
       state.fire = true;
       if (origin) {
         const rect = this.canvas.getBoundingClientRect();
-        const dx = (mouse.x - rect.left) * this.canvas.width / rect.width - origin.x;
-        const dy = (mouse.y - rect.top) * this.canvas.height / rect.height - origin.y;
-        // At the cursor's exact center, keep the current aim.
-        if (dx || dy) {
-          const angle = Math.round(Math.atan2(dy, dx) * 4 / Math.PI) * Math.PI / 4;
-          state.leftAim = Math.cos(angle) < -.5;
-          state.rightAim = Math.cos(angle) > .5;
-          state.upAim = Math.sin(angle) < -.5;
-          state.downAim = Math.sin(angle) > .5;
-        }
+        if (rect.width && rect.height) state.pointer = {
+          dx: (mouse.x - rect.left) * this.canvas.width / rect.width - origin.x,
+          y: (mouse.y - rect.top) * this.canvas.height / rect.height,
+        };
       }
       mouse.pending = false;
       if (!mouse.held) this.mouse = undefined;

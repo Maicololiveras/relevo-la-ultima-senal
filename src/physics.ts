@@ -1,5 +1,6 @@
 import type { Actor, Game, Input } from './game.ts'
 import type { Solid } from './levels.ts'
+import type { PointerAim } from './input.ts'
 
 const runSpeed = {Brasa:3, Tiza:2.65, Muro:2.35, Maix:2.65}
 export function spawn(x:number) {
@@ -9,8 +10,9 @@ export function spawn(x:number) {
 export const height = (g:Actor) => g.player.crouch ? 12 : 22
 const overlaps = (x:number,s:Solid) => x+6>s.x && x-6<s.x+s.w
 
-export function move(g:Game, actor:Actor, i:Input, platformDx:number) {
+export function move(g:Game, actor:Actor, i:Input & PointerAim, platformDx:number) {
   const p=actor.player
+  const targetX=i.pointer ? p.x+i.pointer.dx : undefined
   for (const k of ['invuln','dash','shield','speed','guardCooldown','demonCooldown','shoot'] as const) {
     if (p[k]>0) p[k]--
   }
@@ -32,10 +34,6 @@ export function move(g:Game, actor:Actor, i:Input, platformDx:number) {
   p.crouch=low || (i.down && p.grounded)
   const dir=Number(i.right)-Number(i.left)
   if(dir && !p.dash) p.facing=dir>0?1:-1
-  const ax=Number(i.rightAim)-Number(i.leftAim), ay=Number(i.downAim)-Number(i.upAim)
-  const length=Math.hypot(ax,ay)
-  p.ax=length?ax/length:p.facing
-  p.ay=length?ay/length:0
 
   if(i.jump && !actor.jumpHeld) p.buffer=6
   if(p.grounded) p.grace=5
@@ -79,4 +77,14 @@ export function move(g:Game, actor:Actor, i:Input, platformDx:number) {
   }
   if(p.grounded && !grounded) g.events.push('land')
   if(!grounded && p.grace) p.grace--
+
+  // Fire uses the post-collision position and current crouch height.
+  let ax=Number(i.rightAim)-Number(i.leftAim), ay=Number(i.downAim)-Number(i.upAim)
+  if(i.pointer && targetX!==undefined) {
+    const dx=targetX-p.x, dy=i.pointer.y-(p.y-height(actor)/2)
+    if(dx || dy) { ax=dx; ay=dy }
+  }
+  const length=Math.hypot(ax,ay)
+  p.ax=length?ax/length:p.facing
+  p.ay=length?ay/length:0
 }
