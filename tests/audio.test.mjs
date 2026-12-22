@@ -209,3 +209,25 @@ test('local boss calls use the authored line and respect voice mute', t=>{
   sound.say('Maix',undefined,'¡Al núcleo!');sound.voiceVolume=0; sound.say('Maix',undefined,'Otra')
   assert.deepEqual(lines,['¡Al núcleo!'])
 })
+
+test('a stalled recording falls back to local speech, a playing one does not',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const { Sound } = await import('../src/audio.ts')
+  for(const stalls of [true,false]) {
+    let spoken=0
+    const previous=globalThis.window
+    globalThis.window={
+      Audio:class{ pause(){} play(){ return stalls ? new Promise(()=>{}) : Promise.resolve() } },
+      SpeechSynthesisUtterance:class{},
+      speechSynthesis:{getVoices:()=>[{lang:'es-CO',localService:true}],speak(){spoken++},cancel(){}},
+    }
+    try {
+      const sound=new Sound()
+      sound.unlocked=true
+      sound.say('Maix')
+      await Promise.resolve(); await Promise.resolve()
+      t.mock.timers.tick(2500)
+      assert.equal(spoken,stalls?1:0)
+    } finally { globalThis.window=previous }
+  }
+})

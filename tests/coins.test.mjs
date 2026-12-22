@@ -55,3 +55,15 @@ test('two overlapping players collect a single credit together', () => {
   Object.assign(g.enemies[0], {x:g.player.x, y:g.player.y});
   assert.equal(frame(new Coins(), g, false, true), 1);
 });
+
+test('a kill below the lip of a pit leaves its coin on the nearest ledge', () => {
+  const g = create('Brasa');
+  const coins = new Coins();
+  g.solids = [{kind:'solid', x:0, y:180, w:200, h:40}, {kind:'solid', x:260, y:180, w:200, h:40}];
+  Object.assign(g.enemies[0], {x:215, y:205});
+  Object.assign(g.player, {x:20, y:180});
+  frame(coins, g, false, true);
+  for (let i=0; i<30; i++) assert.equal(frame(coins, g), 0);
+  Object.assign(g.player, {x:194, y:180});
+  assert.equal(frame(coins, g), 1);
+});

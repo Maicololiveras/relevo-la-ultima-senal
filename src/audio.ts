@@ -154,7 +154,9 @@ export class Sound {
           this.sayLocal(text, profile);
         };
         clip.onerror = fallback;
-        void clip.play().catch(fallback);
+        // A stalled download emits neither an error nor a rejection.
+        const timer = setTimeout(fallback, 2500);
+        void clip.play().then(() => clearTimeout(timer), () => { clearTimeout(timer); fallback(); });
         return;
       } catch { this.stopVoice(); }
     }

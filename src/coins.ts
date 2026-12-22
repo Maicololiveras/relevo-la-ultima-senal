@@ -21,9 +21,11 @@ export class Coins {
     for(const e of this.living) {
       if(e.hp>0 || this.kills++%3!==0) continue
       // Land on permanent terrain, including the nearest ledge for kills over pits.
+      const ground=g.solids.filter(s=>s.kind==='solid' || s.kind==='oneway')
+      const below=ground.filter(s=>s.y>=e.y)
       let x=e.x, floor=e.y, distance=Infinity
-      for(const s of g.solids) {
-        if(s.y<e.y || (s.kind!=='solid' && s.kind!=='oneway')) continue
+      // Below the lip of a pit nothing remains underneath: use the ledges above.
+      for(const s of below.length?below:ground) {
         const center=Math.max(s.x+6,Math.min(e.x,s.x+s.w-6))
         const dx=Math.abs(center-e.x)
         if(dx<distance || (dx===distance && s.y<floor)) {

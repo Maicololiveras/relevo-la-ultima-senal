@@ -30,3 +30,15 @@ for(let rank=1;rank<=4;rank++) {
     assert.equal(g.player.invuln,[90,95,99,104,108][rank])
   })
 }
+
+test('special weapons use their own rank, not the base gun, plus general power',()=>{
+  for(const [weapon,mod,ranks,shots,damage] of [[0,1,[4,0,0,0,0,2,0],2,1.1+2],[2,2,[0,0,4,0,0,0,1],1,6.3+2]]) {
+    const g=geared(0)
+    Object.assign(g.gear,{weapon:mod,power:2}); g.gear.kit.ranks=ranks
+    g.weapon=weapon
+    const target=enemy('cyborg',60); target.hp=50; g.enemies=[target]
+    fire(g,g); assert.equal(g.shots.length,shots)
+    for(let i=0;i<12;i++)projectiles(g,[g])
+    assert.ok(Math.abs(50-target.hp-shots*damage)<.011,`${50-target.hp}`)
+  }
+})
