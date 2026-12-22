@@ -76,7 +76,15 @@ function style(data: Uint8ClampedArray, hero: Hero, outfit: number, alternate: b
   });
 }
 
+export const rankCost = 3, weaponCost = 6, maxRank = 3;
+const stats = ['armor', 'power', 'skill'] as const;
+type Stat = typeof stats[number];
+
 export class Wardrobe {
+  private missions = new Map<string, number>();
+  private ranks = { armor: 0, power: 0, skill: 0 };
+  private weapons = new Set<number>();
+  private weapon = 0;
   private rescues = new Set<string>();
   private owned = new Set<Hero>();
   private looks = {
@@ -91,22 +99,80 @@ export class Wardrobe {
       const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
       if (!Array.isArray(saved?.rescues)) return;
       for (const id of saved.rescues) if (typeof id === 'string' && id) this.rescues.add(id);
+      for (const [id, amount] of Object.entries(saved.missions ?? {})) {
+        if (typeof amount === 'number') this.recordMission(id, amount);
+      }
       for (const hero of heroes) {
         if (this.credits && Array.isArray(saved.owned) && saved.owned.includes(hero)) this.owned.add(hero);
         const look = saved.looks?.[hero];
         if (look?.outfit === 1 || (look?.outfit === 2 && this.owned.has(hero))) this.looks[hero].outfit = look.outfit;
         this.looks[hero].alternate = look?.alternate === true;
       }
+      for (const stat of stats) {
+        const rank = saved.ranks?.[stat];
+        if (Number.isInteger(rank) && rank > 0 && rank <= maxRank && this.credits >= rank * rankCost) {
+          this.ranks[stat] = rank;
+        }
+      }
+      for (const id of [1, 2]) {
+        if (Array.isArray(saved.weapons) && saved.weapons.includes(id) && this.credits >= weaponCost) this.weapons.add(id);
+      }
+      if (this.weapons.has(saved.weapon)) this.weapon = saved.weapon;
     } catch { /* Storage may be unavailable or corrupt. */ }
   }
 
-  get credits() { return this.rescues.size - this.owned.size; }
+  private get earnings() {
+    let total = this.rescues.size;
+    for (const amount of this.missions.values()) total += amount;
+    return total;
+  }
+
+  get credits() {
+    const { armor, power, skill } = this.ranks;
+    return this.earnings - this.owned.size - (armor + power + skill) * rankCost - this.weapons.size * weaponCost;
+  }
+
+  private recordMission(id: string, amount: number) {
+    if (typeof id !== 'string' || !id.trim() || this.missions.has(id) || !Number.isSafeInteger(amount)
+      || amount <= 0 || !Number.isSafeInteger(this.earnings + amount)) return false;
+    this.missions.set(id, amount);
+    return true;
+  }
+
+  reward(id: string, amount: number) {
+    if (!this.recordMission(id, amount)) return 0;
+    this.save();
+    return amount;
+  }
+
+  get loadout() { return { ...this.ranks, weapon: this.weapon }; }
+
+  upgrade(stat: Stat) {
+    if (!stats.includes(stat) || this.ranks[stat] >= maxRank || this.credits < rankCost) return;
+    this.ranks[stat]++;
+    this.save();
+  }
+
+  ownsWeapon(id: number) { return id === 0 || this.weapons.has(id); }
+
+  selectWeapon(id: number) {
+    if (id === this.weapon) return;
+    if (!this.ownsWeapon(id)) {
+      if ((id !== 1 && id !== 2) || this.credits < weaponCost) return;
+      this.weapons.add(id);
+    }
+    this.weapon = id;
+    this.save();
+  }
 
   appearance(hero: Hero) { return { ...this.looks[hero] }; }
 
   private save() {
     try {
-      localStorage.setItem(key, JSON.stringify({ rescues: [...this.rescues], owned: [...this.owned], looks: this.looks }));
+      localStorage.setItem(key, JSON.stringify({
+        rescues: [...this.rescues], owned: [...this.owned], looks: this.looks,
+        missions: Object.fromEntries(this.missions), ranks: this.ranks, weapons: [...this.weapons], weapon: this.weapon,
+      }));
     } catch { /* Keep playing with session-only changes. */ }
     this.refresh?.();
   }

@@ -237,6 +237,7 @@ export function backdrop(c: Canvas, g: Game, camera: number) {
 
 export function terrain(c: Canvas, g: Game, camera: number) {
   for (const { x, y, w, h, kind } of g.solids) {
+    if (g.stage >= 2 && !g.secret && kind === 'solid' && y === 180) continue // biomeFloor paints this strip.
     if (x > camera + 392 || x + w < camera - 8 || (kind === 'bridge' && !g.bridge)) continue
     c.save()
     c.translate(Math.round(x), Math.round(y))
@@ -246,7 +247,8 @@ export function terrain(c: Canvas, g: Game, camera: number) {
     const edge = kind === 'solid' ? '#a4c8d0' : kind === 'moving' ? '#e7a1ff' : kind === 'bridge' ? '#ffca60' : '#45f5e4'
     c.fillStyle = ink
     c.fillRect(0, 0, w, h)
-    for (let i = 0; i < w; i += 24) {
+    const firstTile = Math.max(0, Math.floor((camera - x) / 24) * 24)
+    for (let i = firstTile; i < Math.min(w, camera + 384 - x); i += 24) {
       c.fillStyle = '#263650'
       c.fillRect(i + 1, 10, 22, h)
       c.fillStyle = '#111c32'

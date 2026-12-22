@@ -1,3 +1,9 @@
+import { drawBoss } from './bosses.ts'
+import { biome, biomeFloor } from './biomes.ts'
+import { landmarks } from './landmarks.ts'
+import { drawBurst } from './burst.ts'
+import { ordnance } from './ordnance.ts'
+import { roster } from './foes.ts'
 import type { create } from './game.ts'
 import { enemy, hero, impacts, pickup, projectile, survivor } from './animation.ts'
 import { backdrop, light, terrain } from './scenery.ts'
@@ -81,14 +87,49 @@ function station(c: Canvas, item: Game['items'][number], tick: number, medic: bo
   c.fillText(label, 0, top - 2)
 }
 
+function damageNumbers(ctx: Canvas, g: Game, camera: number) {
+  const placed: {x:number,y:number}[] = []
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#100c20'
+  for (const hit of g.damageNumbers) {
+    const x = Math.round(hit.x)
+    if (x < camera - 12 || x > camera + 396) continue
+    const age = g.tick - hit.tick
+    const rise = 12 * (1 - Math.exp(-age / 6)) + age * .32
+    const top = Math.max(20, Math.round(hit.y - (hit.player ? 54 : 38) - rise))
+    let y = top
+    while (placed.some(p => Math.abs(p.x - x) < 26 && Math.abs(p.y - y) < 15)) {
+      y = y > top ? y + 15 : y < 35 ? top + 15 : y - 15
+    }
+    placed.push({x,y})
+    ctx.globalAlpha = Math.min(1, (48 - age) / 16)
+    ctx.font = age < 5 ? 'bold 12px monospace' : 'bold 10px monospace'
+    ctx.fillStyle = hit.player ? '#ff7987' : hit.amount >= 3 ? '#ffcf59' : '#fffbe1'
+    const label = '-' + hit.amount
+    ctx.strokeText(label, x, y)
+    ctx.fillText(label, x, y)
+  }
+}
+
 export function drawWorld(ctx: Canvas, g: Game, cameraX: number) {
   const camera = Math.round(cameraX)
   ctx.save()
   ctx.imageSmoothingEnabled = false
-  backdrop(ctx, g, camera)
+  const themed = g.stage >= 2 && !g.secret
+  if (themed) biome(ctx, g.stage, camera, g.tick)
+  else backdrop(ctx, g, camera)
+  if(g.stage && !g.secret) landmarks(ctx,g.stage,camera,g.tick)
   ctx.translate(-camera, 0)
   terrain(ctx, g, camera)
   for (const s of g.solids) {
+    if (themed && s.y === 180 && s.kind === 'solid') {
+      const x = Math.max(camera, s.x)
+      const width = Math.min(camera + 384, s.x + s.w) - x
+      if (width > 0) biomeFloor(ctx, g.stage, x, s.y, width, s.h, g.tick)
+    }
     if (!s.breakable) continue
     ctx.fillStyle = '#552338'
     ctx.fillRect(s.x, s.y, s.w, s.h)
@@ -112,8 +153,16 @@ export function drawWorld(ctx: Canvas, g: Game, cameraX: number) {
     ctx.restore()
   }
   for (const e of g.enemies) {
-    if (e.hp > 0 && e.x > camera - 50 && e.x < camera + 434) enemy(ctx, e, g)
+    if (e.hp <= 0 || e.x <= camera - 125 || e.x >= camera + 509) continue
+    if (e.special) {
+      ctx.save()
+      ctx.translate(Math.round(e.x), Math.round(e.y))
+      roster[e.special - 1].draw(ctx, e, g.tick)
+      ctx.restore()
+    } else if (g.stage && !g.secret && (e.kind === 'beast' || e.kind === 'cyborg')) drawBoss(ctx, g, e)
+    else enemy(ctx, e, g)
   }
+  for(const b of g.bursts) drawBurst(ctx,b.x,b.y,g.tick-b.tick,b.kind)
   impacts(ctx, g)
   hero(ctx, g)
   if (g.partner) {
@@ -125,6 +174,7 @@ export function drawWorld(ctx: Canvas, g: Game, cameraX: number) {
       ctx.fillText(`J${i+1}`, Math.round(actor.x), Math.round(actor.y) - (actor.crouch ? 27 : 39))
     }
   }
-  for (const shot of g.shots) projectile(ctx, shot, g.tick)
+  for (const shot of g.shots) (g.stage?ordnance:projectile)(ctx, shot, g.tick)
+  if (g.damageNumbers.length) damageNumbers(ctx, g, camera)
   ctx.restore()
 }

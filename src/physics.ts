@@ -4,7 +4,7 @@ import type { Solid } from './levels.ts'
 const runSpeed = {Brasa:3, Tiza:2.65, Muro:2.35, Maix:2.65}
 export function spawn(x:number) {
   return {x,y:180,vx:0,vy:0,facing:1 as 1|-1,ax:1,ay:0,grounded:true,crouch:false,hurt:false,wounded:false,relayContact:'',
-    invuln:0,dash:0,shield:0,speed:0,guardCooldown:0,demon:0,demonCooldown:0,shoot:0,grace:0,buffer:0,dashed:false}
+    invuln:0,dash:0,shield:0,speed:0,guardCooldown:0,demon:0,demonMeter:0,demonCooldown:0,shoot:0,grace:0,buffer:0,dashed:false}
 }
 export const height = (g:Actor) => g.player.crouch ? 12 : 22
 const overlaps = (x:number,s:Solid) => x+6>s.x && x-6<s.x+s.w
@@ -15,8 +15,10 @@ export function move(g:Game, actor:Actor, i:Input, platformDx:number) {
     if (p[k]>0) p[k]--
   }
   if(actor.hero==='Maix') {
-    if(p.demon>0 && --p.demon===0) p.demonCooldown=720
-    if(i.skill && !actor.skillHeld && !p.demon && !p.demonCooldown) {
+    if(p.demon>0 && --p.demon===0 && !g.stage) p.demonCooldown=720
+    const ready=g.stage ? p.demonMeter===100 : !p.demonCooldown
+    if(i.skill && !actor.skillHeld && !p.demon && ready) {
+      p.demonMeter=0
       p.demon=360
       g.events.push('demon')
     }
@@ -43,8 +45,10 @@ export function move(g:Game, actor:Actor, i:Input, platformDx:number) {
     g.events.push('jump')
   }
   if(p.buffer) p.buffer--
-  if(actor.hero==='Brasa' && i.skill && !actor.skillHeld && !p.grounded && !p.dashed) {
-    p.dash=9; p.dashed=true; p.grace=0
+  const rank=g.stage?g.gear.skill:0
+  const dash=actor.hero==='Brasa'?9+rank:actor.hero==='Maix'?0:3*rank
+  if(dash && i.skill && !actor.skillHeld && !p.grounded && !p.dashed) {
+    p.dash=dash; p.dashed=true; p.grace=0
     g.events.push('dash')
   }
   if(p.dash) {
@@ -62,7 +66,7 @@ export function move(g:Game, actor:Actor, i:Input, platformDx:number) {
     p.vx=p.dash=0
   }
   const grounded=p.grounded, oldY=p.y
-  const gravity=p.vy<0 && !i.jump ? 0.49 : 0.42
+  const gravity=(p.vy<0 && !i.jump ? 0.49 : 0.42) * (g.stage===8 ? 0.7 : 1)
   if(!p.dash) p.vy=Math.min(9,p.vy+gravity)
   p.y+=p.vy; p.grounded=false
   for(const s of g.solids) {

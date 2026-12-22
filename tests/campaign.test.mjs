@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { step } from '../src/game.ts'
+import { mission, progress, save, load } from '../src/campaign.ts'
+const rest={left:false,right:false,jump:false,run:false,down:false,fire:false,skill:false,upAim:false,downAim:false,leftAim:false,rightAim:false,weapon:-1}
+function enter(g,kind) {
+  const door=g.items.find(i=>i.kind===kind)
+  Object.assign(g.player,{x:door.x,y:door.y+10,vy:0})
+  step(g,rest)
+}
+test('ten missions: sealed exits, shared score and rescues, personal enemies, final decision',()=>{
+  let state=progress()
+  for(let n=1;n<=10;n++) {
+    const g=mission(state,'Maix','Tiza','Arcade')
+    assert.equal(g.stage,n); assert.ok(g.enemies.some(e=>e.special===n))
+    assert.equal(g.score,(n-1)*500);assert.equal(g.partner.hero,'Tiza')
+    enter(g,'exit');assert.equal(g.ending,'')
+    g.enemies=[]
+    enter(g,'rescue');const last=g.items.filter(i=>i.kind==='rescue')[1]
+    Object.assign(g.player,{x:last.x,y:last.y+10});step(g,rest)
+    enter(g,'exit');assert.equal(g.saved,n*2)
+    assert.equal(g.ending,n===10?'Rescate':'Etapa superada')
+    state=progress(g)
+  }
+})
+test('Nido returns to the next mission; restoring the signal requires finishing the campaign',()=>{
+  const g=mission(progress(),'Muro',undefined,'Historia');g.enemies=[];enter(g,'secret');assert.ok(g.secret)
+  g.enemies=[];enter(g,'exit');assert.equal(g.ending,'Etapa superada')
+  const next=progress(g);assert.equal(next.stage,2);assert.ok(next.signal)
+  for(const signal of [false,true]) {
+    const final=mission({...next,stage:10,signal},'Brasa',undefined,'Arcade');final.enemies=[];enter(final,'exit')
+    assert.equal(final.ending,signal?'Señal restaurada':'Cuarentena')
+  }
+})
+test('saved mission starts are isolated by difficulty and invalid data is rejected',()=>{
+  const slots=new Map(), storage={getItem:k=>slots.get(k),setItem:(k,v)=>slots.set(k,v)}
+  const state={stage:6,score:2500,saved:10,signal:true}
+  save(storage,'Historia',state);assert.deepEqual(load(storage,'Historia'),state)
+  assert.deepEqual(load(storage,'Pesadilla'),progress())
+  for(const v of ['{','null',JSON.stringify({...state,stage:11}),JSON.stringify({...state,saved:15})]){
+    slots.set([...slots.keys()][0],v);assert.deepEqual(load(storage,'Historia'),progress())
+  }
+})

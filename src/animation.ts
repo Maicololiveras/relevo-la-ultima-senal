@@ -174,6 +174,16 @@ export function hero(c: Canvas, g: Game) {
     c.stroke()
   }
   if (g.hero === 'Maix' && p.demon) demonAura(c, frame, t)
+  if (g.stage && g.hero === 'Maix') {
+    const ready = p.demonMeter === 100
+    const y = Math.max(2 - Math.round(p.y), p.crouch ? -40 : -52)
+    c.fillStyle = '#160e23'
+    c.fillRect(-11, y, 22, 5)
+    c.fillStyle = '#60324b'
+    c.fillRect(-10, y + 1, 20, 3)
+    c.fillStyle = ready ? (t % 30 < 15 ? '#fffddd' : '#ffd568') : '#ff5438'
+    c.fillRect(-10, y + 1, Math.ceil(p.demonMeter / 5), 3)
+  }
   if (p.invuln) c.globalAlpha = .76 + .22 * Math.sin(t / 5)
   c.save()
   c.scale(p.facing, 1)

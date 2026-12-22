@@ -1,26 +1,45 @@
 import type { Game, Hero } from './game.ts'
+import { map01 } from './stages/01.ts'
+import { map02 } from './stages/02.ts'
+import { map03 } from './stages/03.ts'
+import { map04 } from './stages/04.ts'
+import { map05 } from './stages/05.ts'
+import { map06 } from './stages/06.ts'
+import { map07 } from './stages/07.ts'
+import { map08 } from './stages/08.ts'
+import { map09 } from './stages/09.ts'
+import { map10 } from './stages/10.ts'
+
+export const stageNames=['Andén infectado','Ciudad en ruinas','Laboratorio Omega','Selva contaminada',
+  'Convoy blindado','Base submarina','Fábrica de cíborgs','Invasión orbital','Colmena alienígena','La última señal']
+const maps=[map01,map02,map03,map04,map05,map06,map07,map08,map09,map10]
+
+export function campaignLevel(stage:number) {
+  const scene=`${String(stage).padStart(2,'0')} · ${stageNames[stage-1]}`
+  return {...maps[stage-1](),scene,secret:false}
+}
 
 export type Solid = {breakable?:boolean, x:number, y:number, w:number, h:number, kind:'solid'|'moving'|'oneway'|'bridge'}
 export type Item = {x:number, y:number, kind:'speed'|'shield'|'life'|'on'|'off'|'checkpoint'|'exit'|'rescue'|'secret', active:boolean}
 const health = {alien:3, zombie:2, soldier:4, drone:2, turret:6, cyborg:12, beast:15, sentinel:9}
-export type Enemy = {x:number, y:number, kind:keyof typeof health, hp:number, home:number, charge:number, attack:number, cooldown:number, ax:number, ay:number}
+export type Enemy = {special?:number, x:number, y:number, kind:keyof typeof health, hp:number, home:number, charge:number, attack:number, cooldown:number, ax:number, ay:number}
 
-function enemy(kind:Enemy['kind'], x:number, y=180):Enemy {
+export function enemy(kind:Enemy['kind'], x:number, y=180):Enemy {
   return {kind,x,y,hp:health[kind],home:x,charge:0,attack:0,cooldown:0,ax:-1,ay:0}
 }
-function reinforcements(rear:number,sky:number) {
+export function reinforcements(rear:number,sky:number) {
   return [
     {at:rear,warning:30,enemy:enemy('alien',0)},
     {at:sky,warning:30,enemy:enemy('drone',0,10)}
   ]
 }
-function item(kind:Item['kind'], x:number, y=170):Item {
+export function item(kind:Item['kind'], x:number, y=170):Item {
   return {kind,x,y,active:kind==='speed' || kind==='shield' || kind==='life' || kind==='off'}
 }
-function platform(x:number,y:number,w:number,kind:Solid['kind']='solid'):Solid {
+export function platform(x:number,y:number,w:number,kind:Solid['kind']='solid'):Solid {
   return {x,y,w,h:kind==='solid'?36:7,kind}
 }
-function crate(x:number):Solid {
+export function crate(x:number):Solid {
   return {kind:'solid',x,y:160,w:20,h:20,breakable:true}
 }
 

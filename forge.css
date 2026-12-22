@@ -1,0 +1,32 @@
+.forge {
+  width: min(95vw, 720px);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+  border: 1px solid #365164;
+  background: linear-gradient(145deg, #10273b, #07121f 70%);
+}
+.forge header { display: flex; align-items: center; justify-content: space-between }
+.forge [role=status] {
+  padding: 10px 14px;
+  border-left: 4px solid var(--gold);
+  background: #07131f;
+  color: var(--gold);
+  font: bold 1rem/1.5 Consolas, monospace;
+}
+.forge h3 { margin: 1.2em 0 .5em; color: #edf9ff }
+.forge section { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.forge section button {
+  display: grid;
+  gap: 5px;
+  padding: 12px 6px;
+  background: #132d41;
+  border: 1px solid #44657c;
+  font-size: .9rem;
+}
+.forge strong { font-size: 1rem; color: #edf9ff }
+.forge button[aria-pressed=true] { border-color: var(--signal); background: #104342 }
+.forge button:disabled { background: #0a1927; color: #afc5d6; border-color: #2a4051 }
+@media (max-width: 540px) {
+  .forge section { grid-template-columns: 1fr }
+  .forge section button { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 10px }
+}

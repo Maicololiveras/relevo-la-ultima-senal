@@ -2,7 +2,7 @@ import type { Actor, Game, Hero } from './game.ts'
 import { relay, type Enemy } from './levels.ts'
 import { height, spawn } from './physics.ts'
 
-export type Shot = {x:number,y:number,vx:number,vy:number,weapon:number,hostile:boolean,hero?:Hero,demon?:boolean,life?:number,hits?:Enemy[]}
+export type Shot = {x:number,y:number,vx:number,vy:number,weapon:number,hostile:boolean,hero?:Hero,demon?:boolean,bonus?:number,life?:number,hits?:Enemy[]}
 const guns = [
   {speed:7,delay:9,life:45,damage:1},
   {speed:6,delay:22,life:32,damage:1},
@@ -14,12 +14,22 @@ export function fire(g:Game,a:Actor) {
   const p=a.player, gun=guns[a.weapon]
   if(p.shoot) return
   p.shoot=gun.delay
+  if(g.stage && a.hero==='Maix' && !p.demon && p.demonMeter<100 &&
+    g.enemies.some(e=>e.hp>0 && Math.hypot(e.x-p.x,e.y-p.y)<=224)) {
+    // Base charge scales with fire interval; skill adds a bonus per trigger.
+    p.demonMeter=Math.min(100,p.demonMeter+Math.ceil(gun.delay/3)+g.gear.skill)
+  }
   g.events.push(`shot${a.weapon}`)
   const angles=a.weapon===1?[-0.32,-0.16,0,0.16,0.32]:[0]
+  const twin=g.stage && g.gear.weapon===1 && a.weapon===0
+  const heavy=g.stage && g.gear.weapon===2 && a.weapon===2
+  const bonus=g.stage?g.gear.power+(heavy?gun.damage:0):0
   for(const angle of angles) {
     const c=Math.cos(angle), s=Math.sin(angle)
-    g.shots.push({x:p.x,y:p.y-height(a)/2,vx:(p.ax*c-p.ay*s)*gun.speed,
-      vy:(p.ay*c+p.ax*s)*gun.speed,weapon:a.weapon,hero:a.hero,demon:p.demon>0,hostile:false,life:gun.life})
+    for(const offset of twin?[-3,3]:[0]) {
+      g.shots.push({x:p.x-p.ay*offset,y:p.y-height(a)/2+p.ax*offset,vx:(p.ax*c-p.ay*s)*gun.speed,
+        vy:(p.ay*c+p.ax*s)*gun.speed,weapon:a.weapon,hero:a.hero,demon:p.demon>0,bonus,hostile:false,life:gun.life})
+    }
   }
 }
 export function die(g:Game,a:Actor) {
@@ -36,13 +46,19 @@ export function hurt(g:Game,a:Actor,shot?:Shot) {
   if(shot && a.hero==='Muro' && p.crouch && !p.guardCooldown && shot.vx*p.facing<0) {
     p.guardCooldown=120; g.events.push('shield'); return
   }
+  if(g.stage && g.gear.armor>0) {
+    g.gear.armor--; p.invuln=90; g.events.push('shield'); return
+  }
+  g.damageNumbers.push({x:p.x,y:p.y,tick:g.tick,amount:1,player:true})
   if(p.wounded) { die(g,a); return }
   p.wounded=true; p.invuln=90; p.hurt=true
   g.events.push('hit')
 }
 function damage(g:Game,e:Enemy,b:Shot) {
   if(e.hp<=0) return
-  e.hp-=guns[b.weapon].damage*(b.demon?2:1)
+  const amount=Math.min(e.hp,(guns[b.weapon].damage+(b.bonus??0))*(b.demon?2:1))
+  e.hp-=amount
+  g.damageNumbers.push({x:e.x,y:e.y,tick:g.tick,amount,player:false})
   if(e.hp<=0) {
     g.events.push('boom'); g.score+=100
   }
@@ -74,6 +90,12 @@ function advance(g:Game,b:Shot,actors:Actor[]) {
       for(const a of actors) {
         const p=a.player
         if(Math.abs(p.x-b.x)<=6 && b.y>=p.y-height(a) && b.y<=p.y) {
+          if(g.stage && p.shield) {
+            b.hostile=false; b.hero=a.hero
+            b.vx=-b.vx; b.vy=-b.vy
+            g.events.push('shield')
+            break
+          }
           hurt(g,a,b); return false
         }
       }

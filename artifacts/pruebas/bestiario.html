@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bestiario · RELEVO</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:radial-gradient(ellipse at 80% 0,#112c37,transparent 600px),#060d13; color:#ecf7fb; font:16px/1.4 Consolas,monospace }
+  main { max-width:1240px; margin:auto; padding:32px 4vw 80px }
+  header, nav, h2, figcaption { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+  header { justify-content:space-between }
+  strong { color:#82ffbf; font:italic 900 1.7rem system-ui; letter-spacing:-.05em }
+  strong::before { content:''; display:inline-block; width:9px; height:19px; background:currentColor; transform:skew(-18deg); box-shadow:13px 0 currentColor; margin-right:21px }
+  h1 { margin:20px 0; font:italic 950 clamp(2.4rem,8vw,5rem)/1 system-ui; letter-spacing:-.055em; text-transform:uppercase; text-shadow:0 4px #295568 }
+  button, a { color:#bed6e0; border:1px solid #325065; background:#0b1924; padding:8px 12px; font:inherit; text-decoration:none; cursor:pointer }
+  button:hover, a:hover { color:#ffda73; border-color:currentColor }
+  :focus-visible { outline:3px solid #82ffbf; outline-offset:3px }
+  nav { gap:6px }
+  h2 { margin:40px 0 14px; color:var(--accent); font:800 1.35rem system-ui; scroll-margin-top:18px }
+  h2::after { content:''; flex:1; height:5px; background:repeating-linear-gradient(-55deg,currentColor 0 3px,transparent 3px 7px); opacity:.35 }
+  small { font: bold .85rem Consolas,monospace; color:var(--accent) }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr)); gap:14px }
+  figure { margin:0; border:1px solid #294052; background:#0d1b28; position:relative }
+  figure::before { content:''; position:absolute; width:13px; height:13px; border:solid var(--accent); border-width:3px 0 0 3px }
+  canvas { display:block; width:100%; aspect-ratio:4/3; image-rendering:pixelated;
+    background:linear-gradient(#87cbff0b 1px,transparent 1px) center/24px 24px,
+      linear-gradient(90deg,#87cbff0b 1px,transparent 1px) center/24px 24px,
+      radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--accent) 20%,#102234),#08121e 76%) }
+  figcaption { flex-wrap:nowrap; padding:14px; border-top:1px solid #294052; font:700 1rem/1.25 system-ui }
+</style>
+<main>
+  <header><strong>RELEVO</strong><button type="button" disabled>Pausar animación</button></header>
+  <h1>Bestiario</h1>
+  <nav aria-label="Secciones"></nav>
+  <p id="loading" role="status">Cargando ilustraciones…</p>
+</main>
+<script type="module">
+  import { loadArt, hero, enemy } from '/src/animation.js'
+  import { create } from '/src/game.js'
+  import { enemy as spawn } from '/src/levels.js'
+  import { foes } from '/src/foes.js'
+  import { hybrids } from '/src/hybrids.js'
+  import { elites } from '/src/elites.js'
+  import { bossNames, drawBoss } from '/src/bosses.js'
+  import { drawColossus } from '/src/colossus.js'
+  import { ordnance } from '/src/ordnance.js'
+  import { drawBurst } from '/src/burst.js'
+
+  const main = document.querySelector('main')
+  const nav = document.querySelector('nav')
+  const button = document.querySelector('button')
+  const frames = []
+  const number = n => String(n).padStart(2, '0')
+
+  function section(id, title, color) {
+    const link = document.createElement('a')
+    link.href = '#' + id
+    link.textContent = title
+    nav.append(link)
+    const group = document.createElement('section')
+    group.style.setProperty('--accent', color)
+    const heading = document.createElement('h2')
+    heading.id = id
+    heading.textContent = title
+    const grid = document.createElement('div')
+    grid.className = 'grid'
+    group.append(heading, grid)
+    main.append(group)
+
+    return (name, width, draw, ground = true) => {
+      const card = document.createElement('figure')
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = width * .75
+      const caption = document.createElement('figcaption')
+      const index = document.createElement('small')
+      index.textContent = number(grid.childElementCount + 1)
+      caption.append(index, name)
+      card.append(canvas, caption)
+      grid.append(card)
+      const c = canvas.getContext('2d')
+      c.imageSmoothingEnabled = false
+      frames.push(t => {
+        c.clearRect(0, 0, width, canvas.height)
+        c.save()
+        c.translate(width / 2, Math.round(canvas.height * (ground ? .84 : .5)))
+        if (ground) {
+          c.fillStyle = '#030817aa'
+          c.fillRect(-width / 4, 0, width / 2, 2)
+          c.fillStyle = color
+          for (const side of [-1, 1]) c.fillRect(side * width * .375 - 2, 0, 4, 1)
+        }
+        draw(c, t)
+        c.restore()
+      })
+    }
+  }
+
+  await loadArt()
+  const finale = section('final', 'Voz del Vacío · tres fases', '#ff816e')
+  ;['I · Despertar','II · Coraza','III · Catedral de hueso'].forEach((name,i)=>{
+    const e = spawn('beast',0,0)
+    Object.assign(e,{maxHp:90,hp:[90,54,24][i],ax:-1})
+    finale(name,240,(c,t)=>{pose(e,t);drawColossus(c,{stage:10,tick:t},e)})
+  })
+  const heroes = section('heroes', 'Héroes', '#82ffbf')
+  for (const name of ['Brasa', 'Tiza', 'Muro', 'Maix']) {
+    const g = create(name)
+    Object.assign(g.player, { x:0, y:0, grounded:true, ax:1, ay:0, facing:1 })
+    heroes(name, 72, (c, t) => {
+      g.tick = t
+      g.player.vx = t % 180 < 110 ? 1 : 0
+      g.player.demon = name === 'Maix' && t % 180 >= 90 ? 1 : 0
+      hero(c, g)
+    })
+  }
+
+  function pose(e, t) {
+    const phase = t % 120
+    e.charge = phase >= 60 && phase < 84 ? 84 - phase : 0
+    e.attack = phase >= 84 && phase < 102 ? 102 - phase : 0
+  }
+
+  const base = section('enemigos', 'Enemigos', '#ffda73')
+  const names = { zombie:'Zombi', alien:'Alienígena', soldier:'Soldado', drone:'Dron', turret:'Torreta', cyborg:'Cíborg', beast:'Bestia', sentinel:'El Centinela' }
+  for (const [kind, name] of Object.entries(names)) {
+    const e = spawn(kind, 0, 0)
+    e.ax = 1
+    const width = kind === 'sentinel' ? 128 : ['beast','cyborg'].includes(kind) ? 96 : 80
+    base(name, width, (c, t) => {
+      pose(e, t)
+      enemy(c, e, { tick:t, bridge:1 })
+    })
+  }
+
+  function roster(add, entries) {
+    for (const unit of entries) {
+      const e = spawn('soldier', 0, 0)
+      e.ax = 1
+      add(unit.name, 80, (c, t) => {
+        pose(e, t)
+        unit.draw(c, e, t)
+      })
+    }
+  }
+  roster(section('especiales', 'Especiales', '#73dfff'), foes)
+  roster(section('hibridos', 'Híbridos', '#c2fa56'), hybrids)
+  roster(section('elites', 'Élites', '#ff8fd1'), elites)
+
+  const bosses = section('jefes', 'Jefes', '#ff856c')
+  const colossi = section('colosos', 'Colosos', '#cd9aff')
+  bossNames.forEach((name, i) => {
+    const g = create('Brasa')
+    g.stage = i + 1
+    const e = spawn('beast', 0, 0)
+    e.maxHp = e.hp
+    for (const [add, render, width] of [[bosses, drawBoss, 104], [colossi, drawColossus, i === 9 ? 240 : 180]]) {
+      add(name, width, (c, t) => {
+        g.tick = t
+        pose(e, t)
+        g.previewSmall = render === drawBoss
+        e.hp = render === drawBoss ? e.maxHp : Math.floor(e.maxHp / 2 ** (Math.floor(t / 120) % 3))
+        e.y = Math.round(Math.sin(t / 10) - 1)
+        render(c, g, e)
+      })
+    }
+  })
+
+  const shots = section('proyectiles', 'Proyectiles', '#6eeaff')
+  function shot(name, weapon, hostile) {
+    const s = { x:0, y:0, vx:6, vy:0, weapon, hostile }
+    shots(name, 80, (c, t) => {
+      s.x = Math.round(12 * Math.sin(t / 14))
+      ordnance(c, s, t)
+    }, false)
+  }
+  ;['Pulso', 'Abanico', 'Láser', 'Llama', 'Cohete'].forEach((name, i) => shot(name, i, false))
+  shot('Disparo enemigo', 0, true)
+  shot('Rayo del Centinela', 2, true)
+
+  const bursts = section('estallidos', 'Estallidos', '#ffac67')
+  for (const [kind, name] of Object.entries({ bone:'Hueso', metal:'Metal', mutation:'Mutación' })) {
+    bursts(name, 112, (c, t) => drawBurst(c, 0, 0, t % 36, kind), false)
+  }
+
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let tick = 12
+  let previous = 0
+  let request
+  function animate(now) {
+    if (now - previous >= 1000 / 30) {
+      for (const draw of frames) draw(tick)
+      tick++
+      previous = now
+    }
+    request = requestAnimationFrame(animate)
+  }
+  function play() {
+    button.textContent = paused ? 'Reproducir animación' : 'Pausar animación'
+    if (paused) cancelAnimationFrame(request)
+    else request = requestAnimationFrame(animate)
+  }
+  button.onclick = () => {
+    paused = !paused
+    play()
+  }
+  for (const draw of frames) draw(tick)
+  document.querySelector('#loading').remove()
+  button.disabled = false
+  play()
+</script>
+</html>
