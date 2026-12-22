@@ -358,3 +358,22 @@ test('retiring an empty or unreadable slot never hides later posts from other ta
     assert.equal(a.latest(mode,0).checkpoint,posts(h)[2].x)
   }
 })
+
+test('a tab left behind cannot overwrite the sector another tab stored in the full slot',()=>{
+  const next={stage:2,score:500,saved:1,signal:false}
+  const disk=storage(), write=disk.setItem, a=createCheckpoints(disk), b=createCheckpoints(disk)
+  const g=start(); touch(g,posts(g)[0]); assert.ok(a.save(g,mode,entry))
+  fill(disk); assert.ok(a.advance(mode,next)); disk.setItem=write
+  const h=start(); touch(h,posts(h)[3]); assert.equal(b.save(h,mode,entry),false)
+  assert.deepEqual(createCheckpoints(disk).campaign(mode),next)
+})
+
+test('a cleared post stays hidden when an older disk record becomes readable again',()=>{
+  const disk=storage(), a=createCheckpoints(disk), {getItem,setItem}=disk, fail=()=>{throw Error('denied')}
+  const g=start(); touch(g,posts(g)[0]); assert.ok(a.save(g,mode,entry))
+  disk.setItem=fail; touch(g,posts(g)[1]); assert.ok(a.save(g,mode,entry))
+  disk.getItem=disk.removeItem=fail; a.clear(mode,0)
+  Object.assign(disk,{getItem,setItem})
+  assert.equal(a.latest(mode,0),undefined)
+  assert.equal(a.canResume(mode,entry),false)
+})

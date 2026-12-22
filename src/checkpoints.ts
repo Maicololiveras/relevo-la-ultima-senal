@@ -62,12 +62,13 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   const session=new Map<string,{snapshot:Snapshot,persistent:boolean}>()
   // Retired records the disk would not drop. A different record is another tab's, so it counts.
   const retired=new Map<string,string>()
+  // The last raw record known to be on disk, which a refused save leaves behind.
+  const seen=new Map<string,string>()
   function hide(slot:string) {
-    const copy=session.get(slot)
-    let raw:string|null
+    let raw:string|undefined
     // Unreadable now, but it may answer later with the record this tab last saw.
-    try { raw=storage?.getItem(slot) ?? null } catch { raw=copy ? JSON.stringify(copy.snapshot) : null }
-    if(raw!==null) retired.set(slot,raw)
+    try { raw=storage?.getItem(slot) ?? undefined } catch { raw=seen.get(slot) }
+    if(raw!==undefined) retired.set(slot,raw)
     session.delete(slot)
   }
   function read(mode:Mode,id:number,interior:number) {
@@ -76,6 +77,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     try { raw=storage?.getItem(slot) ?? null } catch {
       return copy && {snapshot:copy.snapshot,persistent:false}
     }
+    if(raw!==null) seen.set(slot,raw)
     let disk:Snapshot|undefined
     if(raw!==null && raw!==retired.get(slot)) try {
       const s:Snapshot=JSON.parse(raw)
@@ -93,6 +95,11 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     if(g.secret || g.ending || !g.items.some(i=>i.kind==='checkpoint' && i.active && i.x===checkpoint)) return false
     const prior=read(mode,id,interior)?.snapshot
     if(prior && (prior.stage>stage || (prior.stage===stage && (id || interior || same(prior.entry,entry)) && prior.checkpoint>checkpoint))) return false
+    if(!id && !interior) {
+      // Another tab may have advanced, and this slot can be what holds its campaign.
+      const reached=campaign(mode)
+      if(reached.stage>entry.stage || (reached.stage===entry.stage && better(reached,entry))) return false
+    }
     const partner=g.partner?.hero
     const base=world(id,interior,entry,hero,partner,mode)
     if(!base || base.stage!==stage) return false
@@ -113,7 +120,9 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     const slot=key(mode,id,interior)
     let persistent=false
     if(storage) try {
-      storage.setItem(slot,JSON.stringify(s))
+      const raw=JSON.stringify(s)
+      storage.setItem(slot,raw)
+      seen.set(slot,raw)
       persistent=true
     } catch { /* Session only. */ }
     session.set(slot,{snapshot:s,persistent})
@@ -127,8 +136,11 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     for(const i of s.collected) g.items[i].active=!pickup(g.items[i])
     g.enemies=g.enemies.filter((_,i)=>!s.killed.includes(i))
     const total=g.reinforcements.length
-    const survivors=(s.waiting??[]).map(i=>g.reinforcements[i])
-    survivors.forEach((r,k)=>{ r.enemy.wave=total-s.waiting![k] })
+    const survivors=(s.waiting??[]).map(i=>{
+      const r=g.reinforcements[i]
+      r.enemy.wave=total-i
+      return r
+    })
     g.reinforcements=[...survivors,...g.reinforcements.slice(s.dispatched)]
     g.score=s.score; g.saved=s.saved; g.signal=s.signal; g.lives=s.lives; g.checkpoint=s.checkpoint
     g.gear.armor=Math.min(g.gear.armor,s.armor)
