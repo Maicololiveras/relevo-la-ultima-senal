@@ -42,6 +42,15 @@ export function mission(state:Progress,hero:Hero,partner:Hero|undefined,mode:Mod
   return game
 }
 
+// A replay that catches up returns to the saved campaign, unless it rescued more
+// civilians or restored the signal without giving up either.
+export function rejoin(run:Progress,saved:Progress):{entry:Progress,replay:boolean,store:boolean} {
+  if(run.stage<saved.stage) return {entry:run,replay:true,store:false}
+  const better=run.saved>=saved.saved && run.signal>=saved.signal && (run.saved>saved.saved || run.signal>saved.signal)
+  if(run.stage>saved.stage || better) return {entry:run,replay:false,store:true}
+  return {entry:saved,replay:false,store:false}
+}
+
 const key=(mode:Mode)=>`relevo.campaign.${mode}`
 export function save(storage:Pick<Storage,'setItem'>,mode:Mode,state:Progress) {
   storage.setItem(key(mode),JSON.stringify(state))

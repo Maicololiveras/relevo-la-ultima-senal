@@ -22,7 +22,7 @@ export function campaignLevel(stage:number) {
 export type Solid = {breakable?:boolean, x:number, y:number, w:number, h:number, kind:'solid'|'moving'|'oneway'|'bridge'}
 export type Item = {x:number, y:number, kind:'speed'|'shield'|'life'|'on'|'off'|'checkpoint'|'exit'|'rescue'|'secret', active:boolean}
 const health = {alien:3, zombie:2, soldier:4, drone:2, turret:6, cyborg:12, beast:15, sentinel:9}
-export type Enemy = {special?:number, x:number, y:number, kind:keyof typeof health, hp:number, home:number, charge:number, attack:number, cooldown:number, ax:number, ay:number}
+export type Enemy = {special?:number, wave?:number, x:number, y:number, kind:keyof typeof health, hp:number, home:number, charge:number, attack:number, cooldown:number, ax:number, ay:number}
 
 export function enemy(kind:Enemy['kind'], x:number, y=180):Enemy {
   return {kind,x,y,hp:health[kind],home:x,charge:0,attack:0,cooldown:0,ax:-1,ay:0}

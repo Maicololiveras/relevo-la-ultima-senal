@@ -41,3 +41,15 @@ test('saved mission starts are isolated by difficulty and invalid data is reject
     slots.set([...slots.keys()][0],v);assert.deepEqual(load(storage,'Historia'),progress())
   }
 })
+
+test('a replay rejoins the saved campaign and replaces it only with a better run',async()=>{
+  const {rejoin}=await import('../src/campaign.ts')
+  const saved={stage:4,score:900,saved:4,signal:false}
+  const run=p=>({stage:4,score:5000,saved:4,signal:false,...p})
+  assert.deepEqual(rejoin(run({stage:3}),saved),{entry:run({stage:3}),replay:true,store:false})
+  assert.deepEqual(rejoin(run({stage:5}),saved),{entry:run({stage:5}),replay:false,store:true})
+  assert.deepEqual(rejoin(run({}),saved),{entry:saved,replay:false,store:false})
+  assert.deepEqual(rejoin(run({saved:2,signal:true}),saved),{entry:saved,replay:false,store:false})
+  assert.deepEqual(rejoin(run({saved:6}),saved),{entry:run({saved:6}),replay:false,store:true})
+  assert.deepEqual(rejoin(run({signal:true}),saved),{entry:run({signal:true}),replay:false,store:true})
+})

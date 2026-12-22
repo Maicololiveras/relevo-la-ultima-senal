@@ -160,3 +160,55 @@ test('invalid storage cannot mutate a fresh game or supply a menu entry',()=>{
     assert.deepEqual(next,start())
   }
 })
+
+test('ambush survivors return after reload, slain ones do not, across repeated saves',()=>{
+  const disk=storage(), g=start(), total=g.reinforcements.length
+  assert.ok(total>=2)
+  const idle={left:false,right:false,weapon:-1}
+  const dispatch=g=>{
+    const n=g.reinforcements.length
+    g.enemies=g.enemies.filter(e=>e.wave!==undefined)
+    for(let i=0;i<60 && g.reinforcements.length===n;i++) {
+      const x=g.reinforcements[0].at+5
+      for(const p of [g.player,g.partner.player]) Object.assign(p,{x,y:60,vy:0,invuln:90})
+      step(g,idle)
+    }
+    assert.equal(g.reinforcements.length,n-1)
+    return g.enemies.at(-1)
+  }
+  const patrols=g.enemies
+  dispatch(g).hp=0
+  g.enemies=g.enemies.filter(e=>e.hp>0)
+  const alive=dispatch(g)
+  const settle=(g,k)=>{ g.enemies=[...g.enemies,...patrols]; touch(g,posts(g)[k]) }
+  settle(g,3); assert.ok(createCheckpoints(disk).save(g,mode,entry))
+  const next=start(); assert.ok(createCheckpoints(disk).restore(next,mode,entry))
+  assert.equal(next.reinforcements.length,total-1)
+  assert.equal(next.reinforcements[0].enemy.kind,alive.kind)
+  // Saving again before or after the survivor re-enters must not lose or duplicate it.
+  touch(next,posts(next)[4]); assert.ok(createCheckpoints(disk).save(next,mode,entry))
+  const again=start(); assert.ok(createCheckpoints(disk).restore(again,mode,entry))
+  assert.equal(again.reinforcements.length,total-1)
+})
+
+test('snapshots written before ambush tracking still load',()=>{
+  const disk=storage(), g=start(); touch(g,posts(g)[0]); assert.ok(createCheckpoints(disk).save(g,mode,entry))
+  const [[key,raw]]=disk.data, {waiting,...old}=JSON.parse(raw)
+  disk.setItem(key,JSON.stringify(old))
+  assert.ok(createCheckpoints(disk).restore(start(),mode,entry))
+})
+
+test('another tab reaching a later post is never overwritten',()=>{
+  const disk=storage(), a=createCheckpoints(disk), b=createCheckpoints(disk), g=start(), h=start()
+  touch(g,posts(g)[0]); assert.ok(a.save(g,mode,entry))
+  touch(h,posts(h)[2]); assert.ok(b.save(h,mode,entry))
+  touch(g,posts(g)[1]); assert.equal(a.save(g,mode,entry),false)
+  assert.equal(createCheckpoints(disk).latest(mode,0).checkpoint,posts(h)[2].x)
+  assert.equal(a.latest(mode,0).checkpoint,posts(h)[2].x)
+})
+
+test('continuing is offered only for the exact campaign entry',()=>{
+  const saves=createCheckpoints(storage()), g=start(); touch(g,posts(g)[0]); saves.save(g,mode,entry)
+  assert.equal(saves.canResume(mode,entry),true)
+  assert.equal(saves.canResume(mode,{...entry,score:100}),false)
+})

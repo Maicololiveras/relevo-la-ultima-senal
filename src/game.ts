@@ -96,6 +96,8 @@ function reinforce(g:Game,actors:Actor[]) {
   if(next.warning===30) g.events.push('ambush')
   if(--next.warning) return
   const ahead=e.kind==='drone' && actors.every(a=>Math.abs(a.player.x-(rear+64))>=48)
+  // Distance from the end of the queue: stays stable while waves leave the front.
+  e.wave??=g.reinforcements.length
   e.home=e.x=rear+(ahead?64:-64)
   g.enemies.push(e)
   g.reinforcements.shift()

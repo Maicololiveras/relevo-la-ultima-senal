@@ -10,7 +10,8 @@ import {maxRank} from './wardrobe.ts'
 type Mode=keyof typeof modes
 type Snapshot=Progress & {
   mode:Mode, operation:number, entry:Progress, checkpoint:number, hero:Hero, partner?:Hero,
-  interior:number, armor:number, lives:number, collected:number[], killed:number[], dispatched:number
+  interior:number, armor:number, lives:number, collected:number[], killed:number[], dispatched:number,
+  waiting?:number[] // Dispatched waves whose enemy was still alive.
 }
 const heroes:Hero[]=['Brasa','Tiza','Muro','Maix']
 const key=(mode:Mode,id:number,interior:number)=>`relevo.checkpoint.${mode}.${id}`+(interior?`.interior.${interior}`:'')
@@ -37,7 +38,8 @@ function valid(s:Snapshot,mode:Mode,id:number,interior:number,base?:Game) {
   base ??= world(id,interior,s.entry,s.hero,s.partner,mode)
   if(!base || s.stage!==base.stage || !count(s.score) || s.score<base.score || s.signal!==base.signal ||
     !indices(s.collected,base.items.length) || !indices(s.killed,base.enemies.length) ||
-    !count(s.dispatched,base.reinforcements.length)) return false
+    !count(s.dispatched,base.reinforcements.length) ||
+    (s.waiting!==undefined && !indices(s.waiting,s.dispatched))) return false
   let rescues=base.saved, lives=base.lives, reached=false
   for(const index of s.collected) {
     const item=base.items[index]
@@ -50,11 +52,14 @@ function valid(s:Snapshot,mode:Mode,id:number,interior:number,base?:Game) {
 }
 
 export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'removeItem'>|undefined) {
-  // A null entry masks a stale disk record if removeItem was denied.
-  const session=new Map<string,{snapshot:Snapshot,persistent:boolean}|null>()
+  // Only what the disk could not take. Null masks a stale record if removeItem was denied.
+  const session=new Map<string,Snapshot|null>()
   function read(mode:Mode,id:number,interior:number) {
     const slot=key(mode,id,interior)
-    if(session.has(slot)) return session.get(slot) ?? undefined
+    if(session.has(slot)) {
+      const s=session.get(slot)
+      return s ? {snapshot:s,persistent:false} : undefined
+    }
     try {
       const s:Snapshot=JSON.parse(storage?.getItem(slot) ?? 'null')
       if(valid(s,mode,id,interior)) return {snapshot:s,persistent:true}
@@ -69,21 +74,25 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     const base=world(id,interior,entry,hero,partner,mode)
     if(!base || base.stage!==stage) return false
     // Patrols move but retain their home. Ambushes are appended at runtime and
-    // consume the front of the queue; don't issue those waves a second time.
-    const killed=base.enemies.flatMap((e,i)=>g.enemies.some(live=>live.home===e.home &&
+    // consume the front of the queue; reissue only those still alive.
+    const killed=base.enemies.flatMap((e,i)=>g.enemies.some(live=>live.wave===undefined && live.home===e.home &&
       live.kind===e.kind && live.special===e.special) ? [] : [i])
     const collected=g.items.flatMap((item,i)=>
       (pickup(item) ? !item.active : (item.kind==='rescue' || item.kind==='checkpoint') && item.active) ? [i] : [])
+    const total=base.reinforcements.length
+    const requeued=g.reinforcements.filter(r=>r.enemy.wave!==undefined).map(r=>r.enemy)
+    const waiting=[...requeued,...g.enemies.filter(e=>e.hp>0)]
+      .flatMap(e=>e.wave===undefined ? [] : [total-e.wave]).sort((a,b)=>a-b)
     const s:Snapshot={stage,operation:id,interior,mode,checkpoint,hero,partner,score,saved,signal,lives,
-      armor:g.gear.armor,entry:{...entry},collected,killed,dispatched:base.reinforcements.length-g.reinforcements.length}
+      armor:g.gear.armor,entry:{...entry},collected,killed,waiting,
+      dispatched:total-(g.reinforcements.length-requeued.length)}
     if(!valid(s,mode,id,interior,base)) return false
     const slot=key(mode,id,interior)
-    let persistent=false
+    session.set(slot,s)
     if(storage) try {
       storage.setItem(slot,JSON.stringify(s))
-      persistent=true
+      session.delete(slot)
     } catch { /* Session only. */ }
-    session.set(slot,{snapshot:s,persistent})
     return true
   }
   function restore(g:Game,mode:Mode,entry:Progress,interior=0):boolean {
@@ -92,7 +101,10 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     // The caller has built a fresh scene with the current team and gear.
     for(const i of s.collected) g.items[i].active=!pickup(g.items[i])
     g.enemies=g.enemies.filter((_,i)=>!s.killed.includes(i))
-    g.reinforcements=g.reinforcements.slice(s.dispatched)
+    const total=g.reinforcements.length
+    const survivors=(s.waiting??[]).map(i=>g.reinforcements[i])
+    survivors.forEach((r,k)=>{ r.enemy.wave=total-s.waiting![k] })
+    g.reinforcements=[...survivors,...g.reinforcements.slice(s.dispatched)]
     g.score=s.score; g.saved=s.saved; g.signal=s.signal; g.lives=s.lives; g.checkpoint=s.checkpoint
     g.gear.armor=Math.min(g.gear.armor,s.armor)
     g.player={...spawn(s.checkpoint),invuln:90}
@@ -107,7 +119,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   function clear(mode:Mode,id:number,interior=0) {
     const slot=key(mode,id,interior)
     session.set(slot,null)
-    try { storage?.removeItem(slot) } catch { /* Session only. */ }
+    try { storage?.removeItem(slot); session.delete(slot) } catch { /* Session only. */ }
   }
   function isPersistent(mode:Mode,id:number,interior=0):boolean {
     return read(mode,id,interior)?.persistent ?? false
@@ -118,5 +130,9 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     const {stage,checkpoint,hero,partner}=s
     return partner ? {stage,checkpoint,hero,partner} : {stage,checkpoint,hero}
   }
-  return {save,restore,clear,latest,isPersistent}
+  function canResume(mode:Mode,entry:Progress):boolean {
+    const s=read(mode,0,0)?.snapshot
+    return !!s && same(s.entry,entry)
+  }
+  return {save,restore,clear,latest,canResume,isPersistent}
 }
