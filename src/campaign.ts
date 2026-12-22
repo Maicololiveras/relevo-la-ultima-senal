@@ -64,11 +64,14 @@ export function save(storage:Pick<Storage,'setItem'>,mode:Mode,state:Progress) {
   storage.setItem(key(mode),JSON.stringify(state))
 }
 export function load(storage:Pick<Storage,'getItem'>,mode:Mode):Progress {
-  try {
-    const {stage,score,saved,signal}=JSON.parse(storage.getItem(key(mode)) || 'null')
+  try { return parse(JSON.parse(storage.getItem(key(mode)) || 'null')) ?? progress() }
+  catch { return progress() /* Disabled storage or malformed local data. */ }
+}
+export function parse(state:Progress|null|undefined):Progress|undefined {
+  if(state) {
+    const {stage,score,saved,signal}=state
     if(Number.isInteger(stage) && stage>=1 && stage<=stageNames.length &&
       Number.isSafeInteger(score) && score>=0 && Number.isInteger(saved) && saved>=0 &&
       saved<=2*(stage-1) && typeof signal==='boolean') return {stage,score,saved,signal}
-  } catch { /* Disabled storage or malformed local data. */ }
-  return progress()
+  }
 }

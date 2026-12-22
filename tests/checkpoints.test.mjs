@@ -221,49 +221,57 @@ test('continuing is offered only for the exact campaign entry',()=>{
   assert.equal(saves.canResume(mode,{...entry,score:100}),false)
 })
 
-test('advancing under quota pressure keeps either the new sector or the old post',()=>{
-  const next={stage:2,score:500,saved:1,signal:false}
-  for(const room of ['plenty','post','none']) {
-    const disk=storage(), saves=createCheckpoints(disk), g=start()
-    touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
-    const [[slot,raw]]=disk.data, write=disk.setItem
-    disk.setItem=(key,value)=>{
-      if(key!==slot && (room==='none' || (room==='post' && disk.data.has(slot)))) throw new DOMException('full','QuotaExceededError')
-      write(key,value)
-    }
-    assert.equal(saves.advance(mode,next),room!=='none',room)
-    const reload=createCheckpoints(disk)
-    assert.deepEqual(load(disk,mode),room==='none'?entry:next)
-    assert.equal(disk.getItem(slot),room==='none'?raw:null)
-    assert.equal(reload.canResume(mode,entry),room==='none')
-  }
-  assert.equal(createCheckpoints(undefined).advance(mode,next),false)
-  // Any other write failure must leave the post untouched, even if removal works.
-  const disk=storage(), saves=createCheckpoints(disk), g=start()
-  touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
-  const before=[...disk.data]
-  disk.setItem=()=>{throw new DOMException('denied','SecurityError')}
-  assert.equal(saves.advance(mode,next),false)
-  assert.deepEqual([...disk.data],before)
-})
+const full=()=>{throw new DOMException('full','QuotaExceededError')}
+// Full storage: only writes that shrink an existing record fit.
+function fill(disk) {
+  const write=disk.setItem
+  disk.setItem=(key,value)=>value.length<=(disk.data.get(key)?.length ?? 0) ? write(key,value) : full()
+}
 
-test('a post stays resumable in this tab after reads fail or a rollback is refused',()=>{
+test('advancing with full storage replaces the post in one write and keeps the campaign',()=>{
   const next={stage:2,score:500,saved:1,signal:false}
   const setup=()=>{
     const disk=storage(), saves=createCheckpoints(disk), g=start()
-    touch(g,g.items.find(i=>i.kind==='rescue')); touch(g,posts(g)[0])
-    assert.ok(saves.save(g,mode,entry))
+    touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
     return {disk,saves}
   }
-  const a=setup()
-  a.disk.getItem=()=>{throw Error('denied')}
-  assert.equal(a.saves.isPersistent(mode,0),false)
-  assert.deepEqual(a.saves.resumable(mode,entry),{stage:1,score:250,saved:1,signal:false})
-  const b=setup()
-  b.disk.setItem=()=>{throw new DOMException('full','QuotaExceededError')}
-  assert.equal(b.saves.advance(mode,next),false)
-  assert.equal(b.saves.isPersistent(mode,0),false)
-  assert.ok(b.saves.restore(start(),mode,entry))
+  const plenty=setup()
+  assert.equal(plenty.saves.advance(mode,next),true)
+  assert.deepEqual(load(plenty.disk,mode),next); assert.equal(plenty.disk.data.size,1)
+
+  const {disk,saves}=setup(), write=disk.setItem
+  disk.removeItem=()=>assert.fail('nothing may be deleted before it is replaced')
+  fill(disk)
+  assert.equal(saves.advance(mode,next),true)
+  const reload=createCheckpoints(disk)
+  assert.deepEqual(reload.campaign(mode),next)
+  assert.equal(reload.canResume(mode,next),false)
+  // Space returns: the first post of the new sector still carries the campaign entry.
+  disk.setItem=write
+  const g=mission(next,'Brasa','Tiza',mode); touch(g,posts(g)[0]); assert.ok(reload.save(g,mode,next))
+  const last=createCheckpoints(disk)
+  assert.deepEqual(last.campaign(mode),next); assert.ok(last.canResume(mode,next))
+
+  // Every write refused: the post and the campaign stay exactly as they were.
+  const denied=setup(), before=[...denied.disk.data]
+  denied.disk.setItem=full
+  assert.equal(denied.saves.advance(mode,next),false)
+  assert.deepEqual([...denied.disk.data],before)
+  assert.ok(createCheckpoints(denied.disk).canResume(mode,entry))
+  assert.equal(createCheckpoints(undefined).advance(mode,next),false)
+})
+
+test('a tab falls back to the latest post it saw once reads fail',()=>{
+  const disk=storage(), a=createCheckpoints(disk), b=createCheckpoints(disk)
+  const g=start(), h=start()
+  touch(g,posts(g)[0]); assert.ok(a.save(g,mode,entry))
+  touch(h,posts(h)[2]); assert.ok(b.save(h,mode,entry))
+  assert.equal(a.latest(mode,0).checkpoint,posts(h)[2].x)
+  disk.getItem=()=>{throw Error('denied')}
+  assert.equal(a.latest(mode,0).checkpoint,posts(h)[2].x)
+  assert.equal(a.isPersistent(mode,0),false)
+  assert.ok(a.restore(start(),mode,entry))
+  assert.deepEqual(a.campaign(mode),progress())
 })
 
 test('a weaker replay leaves the saved post intact; a stronger one replaces it',()=>{

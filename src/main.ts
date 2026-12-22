@@ -10,7 +10,7 @@ import { giantMission, giantName } from './giant.ts';
 import { createCompletion } from './completion.ts';
 import { createSeen } from './seen.ts';
 import { createCheckpoints } from './checkpoints.ts';
-import { progress, mission, load, newest, rejoin } from './campaign.ts';
+import { progress, mission, newest, rejoin } from './campaign.ts';
 import { radioLine } from './radio.ts';
 import { bossNames } from './bosses.ts';
 import { briefing } from './briefing.ts';
@@ -455,7 +455,8 @@ function finish() {
   }
   if (game.events.includes('win')) {
     completion.record(difficulty,'main',game.stage);
-    if (!replay) posts.clear(difficulty,0);
+    // Drops the post, never the campaign entry it may be holding.
+    if (!replay) posts.advance(difficulty, savedRoute()) || posts.clear(difficulty,0);
   }
   awards.record(game.ending);
   const credits=game.events.includes('win') ? reward(wardrobe,difficulty+':main:'+game.stage,6) : 0;
@@ -591,9 +592,7 @@ function showRescues(announce = false) {
 }
 
 function savedRoute() {
-  let disk = progress();
-  try { disk = load(localStorage, difficulty); } catch { /* Session only. */ }
-  return newest(session.get(difficulty), disk);
+  return newest(session.get(difficulty), posts.campaign(difficulty));
 }
 
 function postNumber() {

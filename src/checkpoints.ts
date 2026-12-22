@@ -1,4 +1,4 @@
-import {mission, save as saveCampaign, type Progress} from './campaign.ts'
+import {load, mission, parse, progress, save as saveCampaign, type Progress} from './campaign.ts'
 import type {modes} from './difficulty.ts'
 import type {Game, Hero} from './game.ts'
 import {stageNames, type Item} from './levels.ts'
@@ -18,9 +18,6 @@ const key=(mode:Mode,id:number,interior:number)=>`relevo.checkpoint.${mode}.${id
 const count=(n:number,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n) && n>=0 && n<=max
 const same=(a:Progress,b:Progress)=>a.stage===b.stage && a.score===b.score && a.saved===b.saved && a.signal===b.signal
 const pickup=(i:Item)=>i.kind==='life' || i.kind==='speed' || i.kind==='shield'
-// Firefox reports the second name.
-const outOfSpace=(error:unknown)=>
-  ['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes((error as {name?:string}|undefined)?.name ?? '')
 const indices=(list:number[],length:number)=>Array.isArray(list) && list.length<=length &&
   list.every((n,i)=>count(n,length-1) && (!i || n>list[i-1]))
 
@@ -69,8 +66,13 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     }
     try {
       const s:Snapshot=JSON.parse(raw ?? 'null')
-      if(valid(s,mode,id,interior)) return {snapshot:s,persistent:true}
+      if(valid(s,mode,id,interior)) {
+        const found={snapshot:s,persistent:true}
+        session.set(slot,found)
+        return found
+      }
     } catch { /* Malformed JSON. */ }
+    session.delete(slot)
   }
   function save(g:Game,mode:Mode,entry:Progress,interior=0):boolean {
     const {stage,operation:id,checkpoint,hero,score,saved,signal,lives}=g
@@ -141,26 +143,29 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   // Store the next sector, then drop the finished one's post. Returns whether it reached the disk.
   function advance(mode:Mode,entry:Progress):boolean {
     if(!storage) return false
-    try { saveCampaign(storage,mode,entry) } catch(error) {
-      if(!outOfSpace(error)) return false
-      // The post may be what fills the quota: trade it for the sector, or put it back.
-      // Another tab could take the freed space, so this tab keeps a copy as well.
-      const slot=key(mode,0,0), held=read(mode,0,0)?.snapshot
-      let post:string|null=null
+    try { saveCampaign(storage,mode,entry) } catch {
+      // Storage may be full. The entry is smaller than the post it replaces, and a single
+      // write either lands or leaves the old post untouched. campaign() reads it back.
+      const slot=key(mode,0,0)
       try {
-        post=storage.getItem(slot)
-        if(post===null) return false
-        storage.removeItem(slot)
-        saveCampaign(storage,mode,entry)
-      } catch {
-        try { if(post!==null) storage.setItem(slot,post) } catch {
-          if(held) session.set(slot,{snapshot:held,persistent:false})
-        }
-        return false
-      }
+        if(storage.getItem(slot)===null) return false
+        storage.setItem(slot,JSON.stringify({entry}))
+      } catch { return false }
+      session.delete(slot)
+      return true
     }
     clear(mode,0)
     return true
+  }
+  // The post records the campaign entry it belongs to, which outlives a refused campaign write.
+  function campaign(mode:Mode):Progress {
+    if(!storage) return progress()
+    const disk=load(storage,mode)
+    try {
+      const entry=parse(JSON.parse(storage.getItem(key(mode,0,0)) ?? 'null')?.entry)
+      if(entry && entry.stage>=disk.stage) return entry
+    } catch { /* Unavailable storage or malformed JSON. */ }
+    return disk
   }
   // Progress at the post that continues this exact campaign entry, if there is one.
   function resumable(mode:Mode,entry:Progress):Progress|undefined {
@@ -168,5 +173,5 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     return s && same(s.entry,entry) ? {stage:s.stage,score:s.score,saved:s.saved,signal:s.signal} : undefined
   }
   const canResume=(mode:Mode,entry:Progress)=>!!resumable(mode,entry)
-  return {save,restore,clear,advance,latest,resumable,canResume,isPersistent}
+  return {save,restore,clear,advance,campaign,latest,resumable,canResume,isPersistent}
 }
