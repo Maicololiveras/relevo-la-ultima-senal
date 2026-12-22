@@ -61,11 +61,13 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   // Last known copies: used when the disk refused the write or stops being readable.
   const session=new Map<string,{snapshot:Snapshot,persistent:boolean}>()
   // Retired records the disk would not drop. A different record is another tab's, so it counts.
-  const retired=new Map<string,string|undefined>()
+  const retired=new Map<string,string>()
   function hide(slot:string) {
-    let raw:string|undefined
-    try { raw=storage?.getItem(slot) ?? undefined } catch { /* Hide whatever is there. */ }
-    retired.set(slot,raw)
+    const copy=session.get(slot)
+    let raw:string|null
+    // Unreadable now, but it may answer later with the record this tab last saw.
+    try { raw=storage?.getItem(slot) ?? null } catch { raw=copy ? JSON.stringify(copy.snapshot) : null }
+    if(raw!==null) retired.set(slot,raw)
     session.delete(slot)
   }
   function read(mode:Mode,id:number,interior:number) {
@@ -75,7 +77,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
       return copy && {snapshot:copy.snapshot,persistent:false}
     }
     let disk:Snapshot|undefined
-    if(raw!==null && !(retired.has(slot) && [raw,undefined].includes(retired.get(slot)))) try {
+    if(raw!==null && raw!==retired.get(slot)) try {
       const s:Snapshot=JSON.parse(raw)
       if(valid(s,mode,id,interior)) disk=s
     } catch { /* Malformed JSON. */ }

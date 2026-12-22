@@ -344,3 +344,17 @@ test('a retired post stays hidden but one stored afterwards by another tab does 
   const h=start(); touch(h,posts(h)[1]); assert.ok(createCheckpoints(disk).save(h,mode,entry))
   assert.equal(a.latest(mode,0).checkpoint,posts(h)[1].x)
 })
+
+test('retiring an empty or unreadable slot never hides later posts from other tabs',()=>{
+  for(const unreadable of [false,true]) {
+    const disk=storage(), a=createCheckpoints(disk), {getItem,setItem,removeItem}=disk, fail=()=>{throw Error('denied')}
+    if(unreadable) { const g=start(); touch(g,posts(g)[0]); assert.ok(a.save(g,mode,entry)); disk.getItem=fail }
+    disk.removeItem=fail; a.clear(mode,0); assert.equal(a.latest(mode,0),undefined)
+    Object.assign(disk,{getItem,removeItem})
+    assert.equal(a.latest(mode,0),undefined)
+    const g=start(); touch(g,posts(g)[0])
+    disk.setItem=fail; assert.ok(a.save(g,mode,entry)); disk.setItem=setItem
+    const h=start(); touch(h,posts(h)[2]); assert.ok(createCheckpoints(disk).save(h,mode,entry))
+    assert.equal(a.latest(mode,0).checkpoint,posts(h)[2].x)
+  }
+})
