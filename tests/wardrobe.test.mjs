@@ -14,6 +14,19 @@ function storage(t) {
   });
 }
 
+test('Forge purchase of Aurora carries over to selector and survives reload', t => {
+  storage(t);
+  const shop = new Wardrobe();
+  shop.collectCoins(2);
+  assert.ok(shop.customize('clothing2', 'buy'));
+  const ui = menu(new Wardrobe(), 'Brasa');
+  ui.click(/^Ropa/); ui.click(/^Ropa/);
+  assert.ok(ui.find(/^Equipar/));
+  ui.click(/^Equipar/);
+  assert.equal(new Wardrobe().credits, 1);
+  assert.equal(new Wardrobe().appearance('Brasa').outfit, 2);
+});
+
 function menu(shop, hero) {
   const doc = { createElement: () => ({children: [], append(...nodes) { this.children.push(...nodes); }}) };
   const panel = { ownerDocument: doc, replaceChildren(...rows) { this.rows = rows; } };

@@ -5,7 +5,17 @@ import { mission, progress } from '../src/campaign.ts'
 import { step } from '../src/game.ts'
 import { Wardrobe } from '../src/wardrobe.ts'
 import { briefing } from '../src/briefing.ts'
+import { interior } from '../src/interiors.ts'
 const { memory } = memories
+
+test('interior rescue pays credits but never consumes campaign memory 9',()=>{
+  const game=interior(17,'Maix',undefined,'Historia')
+  const w=new Wardrobe()
+  for(const item of game.items) if(item.kind==='rescue'){item.active=true;game.saved++}
+  assert.ok(game.saved>0)
+  assert.equal(memories.processRescues(game,0,w),undefined)
+  assert.equal(w.credits,game.saved)
+})
 
 test('briefing timer waits for an open volume dialog before combat',t=>{
   t.mock.timers.enable({apis:['setTimeout']})

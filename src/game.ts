@@ -19,7 +19,7 @@ export function create(hero:Hero, secondHero?:Hero) {
     acid:[] as {x:number,y:number,w:number}[],
     damageNumbers:[] as {x:number,y:number,tick:number,amount:number,player:boolean}[],
     bursts:[] as {x:number,y:number,tick:number,kind:'bone'|'metal'|'mutation'}[],
-    operation:0,stage:0,saved:0,signal:false,bossActive:false,tick:0,ending:'',score:0,lives:3,checkpoint:36,bridge:0,shots:[] as Shot[],events:[] as string[],hint:''}
+    interior:0,operation:0,stage:0,saved:0,signal:false,bossActive:false,tick:0,ending:'',score:0,lives:3,checkpoint:36,bridge:0,shots:[] as Shot[],events:[] as string[],hint:''}
 }
 export type Game = ReturnType<typeof create>
 

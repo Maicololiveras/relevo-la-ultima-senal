@@ -76,6 +76,7 @@ function room(g:Game,x:number,kind:Room) {
 
 export function interior(id:number,hero:Hero,partner:Hero|undefined,mode:Mode,rng:()=>number=()=>0):Game {
   const g=create(hero,partner), route=routes[id-1]
+  g.interior=id
   g.stage=Math.ceil(id/2)
   g.scene=`Interior ${id} · ${route.name}`
   g.solids=[]; g.items=[]; g.enemies=[]

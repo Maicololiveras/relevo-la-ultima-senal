@@ -34,7 +34,7 @@ export function processRescues(game:Game,previousSaved:number,wardrobe:Wardrobe)
   for(const item of game.items) {
     if(item.kind==='rescue' && item.active)wardrobe.earn(`${game.hero}:${game.scene}:${item.x}`)
   }
-  if(game.secret || game.operation)return
+  if(game.secret || game.operation || game.interior)return
   if(!game.items.some(item=>item.kind==='rescue'&&!item.active))return memory(game.stage,'rescued',false)
 }
 

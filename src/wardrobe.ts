@@ -126,9 +126,7 @@ export class Wardrobe {
       if (this.canEarn(saved.coins)) this.coins = saved.coins;
       for (const hero of heroes) {
         if (this.credits && Array.isArray(saved.owned) && saved.owned.includes(hero)) this.owned.add(hero);
-        const look = saved.looks?.[hero];
-        if (look?.outfit === 1 || (look?.outfit === 2 && this.owned.has(hero))) this.looks[hero].outfit = look.outfit;
-        this.looks[hero].alternate = look?.alternate === true;
+
       }
       for (const stat of stats) {
         const rank = saved.ranks?.[stat];
@@ -151,6 +149,13 @@ export class Wardrobe {
         }
         const color = saved.colors?.[id];
         if (validColor(color)) this.colors.set(id, color);
+      }
+      for (const hero of heroes) {
+        const look = saved.looks?.[hero];
+        if (look?.outfit === 1 || (look?.outfit === 2 && (this.owned.has(hero) || this.purchases.has('clothing2')))) {
+          this.looks[hero].outfit = look.outfit;
+        }
+        this.looks[hero].alternate = look?.alternate === true;
       }
     } catch { /* Storage may be unavailable or corrupt. */ }
   }
@@ -278,7 +283,7 @@ export class Wardrobe {
     options.append(outfit, cut);
     checkout.append(action, status);
     container.replaceChildren(options, checkout);
-    const locked = () => selected === 2 && !this.owned.has(hero);
+    const locked = () => selected === 2 && !this.owned.has(hero) && !this.purchases.has('clothing2');
     const refresh = this.refresh = () => {
       outfit.textContent = `Ropa: ${clothes[selected]} ›`;
       cut.textContent = `${hero === 'Maix' ? 'Casco' : 'Pelo'}: ${hair[hero][Number(look.alternate)]} ›`;
