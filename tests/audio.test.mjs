@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sound } from '../src/audio.ts';
 import { radioLine } from '../src/radio.ts';
+import { opening, reply } from '../src/replies.ts';
 
-test('all 92 radio calls select distinct local recordings for the four Edge speakers', async t => {
+test('all 136 radio calls select distinct local recordings for the four Edge speakers', async t => {
   const { sound } = audioGraph(t);
   const paths = new Set();
   window.Audio = class {
@@ -15,9 +16,11 @@ test('all 92 radio calls select distinct local recordings for the four Edge spea
     for (const event of [undefined,'rescue','win']) sound.say(hero,event);
     for (let stage=1; stage<=10; stage++) {
       for (const mutation of [false,true]) sound.say(hero,undefined,radioLine(hero,stage,mutation));
+      sound.say(hero,undefined,reply(hero,stage));
     }
   }
-  assert.equal(paths.size,92);
+  for (const line of opening) sound.say('Maix',undefined,line);
+  assert.equal(paths.size,136);
   const { recordings } = await import('../src/voices.ts');
   assert.deepEqual(paths,new Set(recordings.map(r=>r.file)));
   assert.deepEqual(new Set(recordings.map(r=>r.voice)),new Set([

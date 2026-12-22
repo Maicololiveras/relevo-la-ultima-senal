@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile, copyFile, readdir, lstat, rm } from 'node:f
 import { recordings } from './src/voices.ts';
 import { memoryFiles } from './src/memories.ts';
 import { dirname } from 'node:path';
+import { createHash } from 'node:crypto';
 
 // Older builds emitted the experimental mode alongside the 2D campaign.
 const experimental = new Set(['depth', 'districts', 'expedition', 'field', 'figures']);
@@ -32,14 +33,24 @@ for (const file of files) {
   await mkdir(dirname(`dist/${file}`), { recursive: true });
   await copyFile(file, `dist/${file}`);
 }
-await copyFile('artifacts/pruebas/bestiario.html','dist/bestiario.html');
+// Browsers may keep old styles or modules after an update. One mark per build keeps them all from the same version.
+const sources = [];
+for (const dir of ['src', 'src/stages', 'src/foes']) {
+  for (const file of (await readdir(dir)).sort()) if (file.endsWith('.ts')) sources.push(`${dir}/${file}`);
+}
+const digest = createHash('sha256');
+for (const file of ['index.html', ...files.filter(f => f.endsWith('.css')), ...sources]) digest.update(await readFile(file));
+const mark = '?v=' + digest.digest('hex').slice(0, 10);
+const stamp = text => text.replace(/((?:from\s*|import\s*\(?\s*|src=|href=)['"](?:\.{0,2}\/)?[\w./-]+\.(?:js|css))(['"])/g, `$1${mark}$2`);
+await writeFile('dist/index.html', stamp(await readFile('index.html', 'utf8')));
+await writeFile('dist/bestiario.html', stamp(await readFile('artifacts/pruebas/bestiario.html', 'utf8')));
 for (const dir of ['src', 'src/stages', 'src/foes']) {
   await mkdir(`dist/${dir}`, { recursive: true });
   for (const file of await readdir(dir)) {
     if (!file.endsWith('.ts')) continue;
     if (dir === 'src' && experimental.has(file.slice(0, -3))) continue;
     const source = await readFile(`${dir}/${file}`, 'utf8');
-    const js = stripTypeScriptTypes(source).replace(/(from\s+['"]\.\.?\/[^'"]+)\.ts(['"])/g, '$1.js$2');
+    const js = stamp(stripTypeScriptTypes(source).replace(/(from\s+['"]\.\.?\/[^'"]+)\.ts(['"])/g, '$1.js$2'));
     await writeFile(`dist/${dir}/${file.slice(0, -3)}.js`, js);
   }
 }

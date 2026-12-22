@@ -27,6 +27,7 @@
     <canvas width="384" height="216" tabindex="0" aria-label="RELEVO, juego de acción lateral"></canvas>
     <div id="hud" hidden><span id="status"></span><span id="rescues"></span><span id="points"></span></div>
     <div id="hint" hidden></div>
+    <div id="banner" hidden></div>
     <output id="notice" hidden></output>
     <section id="panel" aria-live="polite"><h2>Conectando…</h2></section>
     <div id="touch" hidden></div>
@@ -48,5 +49,20 @@
     <form method="dialog"><button>Volver al menú</button></form>
   </dialog>
 </main>
-<script type="module" src="src/main.js"></script>
+<script>
+// A simple local server may refuse one of many files. Start over instead of waiting forever.
+function restart() {
+  let tries = 9;
+  try { tries = Number(sessionStorage.getItem('relevo.boot')) + 1; sessionStorage.setItem('relevo.boot', tries); } catch { /* Ask at once. */ }
+  if (tries <= 4) return void setTimeout(() => location.reload(), 250 * tries);
+  const again = Object.assign(document.createElement('button'), { textContent: 'Reintentar', className: 'primary', onclick: () => {
+    try { sessionStorage.removeItem('relevo.boot'); } catch { /* Reload anyway. */ }
+    location.reload();
+  } });
+  const title = Object.assign(document.createElement('h2'), { textContent: 'No se pudo cargar el juego' });
+  const text = Object.assign(document.createElement('p'), { textContent: 'Comprobá que la terminal del servidor siga abierta.' });
+  document.getElementById('panel').replaceChildren(title, text, again);
+}
+</script>
+<script type="module" src="src/main.js" onerror="restart()"></script>
 </html>

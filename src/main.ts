@@ -1,4 +1,4 @@
-import { prologue as rewind, epilogue } from './rewind.ts';
+import { epilogue } from './rewind.ts';
 import { openForge, reward, loadout } from './forge.ts';
 import { memory, recall, processRescues } from './memories.ts';
 import { openMap } from './atlas.ts';
@@ -9,22 +9,27 @@ import { interior, interiorNames } from './interiors.ts';
 import { giantMission, giantName } from './giant.ts';
 import { createCompletion } from './completion.ts';
 import { createSeen } from './seen.ts';
+import { createTips } from './tips.ts';
 import { createCheckpoints } from './checkpoints.ts';
 import { progress, mission, newest, rejoin } from './campaign.ts';
 import { radioLine } from './radio.ts';
 import { bossNames } from './bosses.ts';
-import { briefing } from './briefing.ts';
+import { stageNames } from './levels.ts';
+import { briefing, finale, paint as paintScene, prologue as openStory, reveal } from './briefing.ts';
+import { createPatrol, type Finale } from './saga.ts';
+import { openArchive } from './archive.ts';
 import { mountMixer } from './mixer.ts';
 import { create, step } from './game.ts';
-import { drawWorld, loadArt } from './render.ts';
+import { drawWorld, caveBook, loadArt } from './render.ts';
 import { clock } from './clock.ts';
 import { prologue } from './cinema.ts';
 import { Controls } from './input.ts';
 import { Sound } from './audio.ts';
 import { getHeroSheet, setHeroSheet } from './animation.ts';
 import { Wardrobe } from './wardrobe.ts';
+import { plates } from './kit.ts';
 import { portrait } from './portraits.ts';
-import { modes, setDifficulty } from './difficulty.ts';
+import { modes, rules, setDifficulty } from './difficulty.ts';
 
 import { FruitPowers } from './fruit.ts';
 import { TouchPad } from './touch.ts';
@@ -32,8 +37,12 @@ import { Pads } from './pads.ts';
 import { Awards, radioCat } from './awards.ts';
 const wardrobe = new Wardrobe();
 import { Coins } from './coins.ts';
+import { caveAt, drawGloom, placeCaves } from './caves.ts';
+import { Director, scatter } from './director.ts';
 import { equipped, rank, tint } from './wardrobe.ts';
 let coins = new Coins();
+let director: Director | undefined;
+let crouched = [true, true];
 let fruits = new FruitPowers();
 let storage: Storage | undefined;
 let difficulty: keyof typeof modes = 'Arcade';
@@ -43,12 +52,13 @@ try {
   if (last === 'Historia' || last === 'Pesadilla') difficulty = last;
 } catch { /* Private browsing may deny storage. */ }
 const seen = createSeen(storage);
+const tips = createTips(seen);
 const posts = createCheckpoints(storage);
 let replay = false;
 const completion = createCompletion(storage);
 let inside = 0;
 let finalBattle = false;
-let suspended: {game:ReturnType<typeof create>, fruits:FruitPowers, coins:Coins, camera:number, track:string, time:number} | undefined;
+let suspended: {game:ReturnType<typeof create>, fruits:FruitPowers, coins:Coins, director?:Director, camera:number, track:string, time:number} | undefined;
 function recordBook() {
   return completion.status(difficulty,savedRoute().stage,sideProgress());
 }
@@ -79,7 +89,7 @@ const weapons = ['Pulso', 'Abanico', 'Láser', 'Llama', 'Cohete'];
 let selected = 0;
 let second = -1;
 let pirate = false;
-let noticeTicks = 0;
+let noticeEnd = 0;
 const awards = new Awards();
 const pads = new Pads(() => {
   if (mode !== 'play' && mode !== 'main' && mode !== 'select') return;
@@ -88,10 +98,32 @@ const pads = new Pads(() => {
   notify(pirate ? '★ Frecuencia pirata · Gato de rescate' : 'Señal normal');
 }, () => pause('Start del mando'));
 
-function notify(message: string) {
+// A title over live play: it never stops the game.
+let announced = true;
+function banner(kicker: string, title: string, line: string, danger = false) {
+  const node = el('banner');
+  node.className = danger ? 'danger' : '';
+  node.replaceChildren(...[['span', kicker], ['strong', title], ['em', line]].map(([tag, text]) =>
+    Object.assign(document.createElement(tag), { textContent: text })));
+  node.hidden = false;
+  void node.offsetWidth; // Restart the entrance animation.
+  node.classList.add('show');
+  node.onanimationend = event => { if (event.target === node) node.hidden = true; };
+}
+function announce() {
+  if (announced) return;
+  announced = true;
+  const [title, line] = finalBattle ? [giantName, 'Derribá al coloso'] : inside ? [interiorNames[inside-1], 'Infestada: vencé al guardián y salí con vida']
+    : game.operation ? [stories[game.operation-1].title, stories[game.operation-1].objective]
+    : [stageNames[game.stage-1], 'Rescatá a los dos civiles y llegá a la salida'];
+  const place = finalBattle ? 'ÓRBITA' : inside ? 'CAVERNA ' + (inside%2 ? 'A' : 'B') : game.operation ? 'OPERACIÓN ' + game.operation : 'SECTOR ' + game.stage;
+  banner(place + ' · ' + difficulty.toUpperCase(), title, line);
+}
+
+function notify(message: string, ms = 2500) {
   el('notice').hidden = false;
   el('notice').textContent = message;
-  noticeTicks = 150;
+  noticeEnd = performance.now() + ms;
 }
 
 function inputEnabled(enabled: boolean) {
@@ -112,10 +144,32 @@ function button(label: string, action: () => void, style = '') {
   return node;
 }
 
+// The first press asks, the second one acts. Moving away cancels.
+function confirmButton(label: string, warning: string, action: () => void) {
+  const node = button(label, () => {
+    if (node.textContent === warning) return action();
+    node.textContent = warning;
+  });
+  node.onblur = () => { node.textContent = label; };
+  return node;
+}
+function leaveButton() {
+  return suspended ? confirmButton('Menú principal', '¿Salir? Perdés lo que no se guardó', mainMenu) : button('Menú principal', mainMenu);
+}
+function postButton() {
+  const held = game.ending === 'Game Over' && !finalBattle && (inside || game.operation
+    ? posts.latest(difficulty, inside ? 0 : game.operation, inside) : !replay && posts.canResume(difficulty, entry));
+  return held ? [button('Volver al puesto', () => {
+    start(true);
+    game.lives = Math.max(rules[difficulty].lives, game.lives);
+  }, 'primary')] : [];
+}
+
 function overlay(title: string, caption: string) {
   inputEnabled(false);
   el('notice').hidden = true;
   el('hint').hidden = true;
+  el('banner').hidden = true;
   sound.stop();
   music.pause();
   panel.hidden = false;
@@ -177,7 +231,7 @@ function mainMenu() {
   mode = 'main';
   el('watch').hidden = false;
   camera = kick = 0;
-  game = create(agents[selected]);
+  game = create(agents[selected], agents[second]);
   pauseButton.disabled = true;
   pauseButton.textContent = 'Pausa';
   el('hud').hidden = el('hint').hidden = true;
@@ -195,6 +249,8 @@ function mainMenu() {
 
   const options = document.createElement('div');
   options.className = 'commands';
+  const bars = document.createElement('div');
+  bars.className = 'progress';
   const launch = button('Iniciar juego', () => start(!replay), 'primary');
   const secret = button('★ '+giantName,()=>{
     if(!recordBook().unlocked) return;
@@ -209,7 +265,13 @@ function mainMenu() {
   function showRoute() {
     const book=recordBook();
     secret.hidden=!book.unlocked;
-    summary.textContent = `Sector ${entry.stage}/10 · ${entry.saved}/20 rescates · ${book.total}/50 victorias`;
+    bars.replaceChildren(...([['Misiones', book.main.length, 10], ['Operaciones', sideProgress().length, 20], ['Subniveles', book.interior.length, 20]] as const).map(([name, count, size]) => {
+      const node = document.createElement('div');
+      node.innerHTML = `<span>${name}</span><strong>${count}/${size}</strong><i style="--done:${count / size}"></i>`;
+      return node;
+    }));
+    secret.textContent=(completion.beaten(difficulty)?'✓ ':'★ ')+giantName;
+    summary.textContent = `Sector ${entry.stage}/10 · ${stageNames[entry.stage-1]} · ${entry.saved}/20 rescates · ${book.total}/50 victorias · ◈ ${wardrobe.credits}\n${difficulty}: ${rules[difficulty].about}`;
     const saved = savedRoute();
     const hasPost = posts.canResume(difficulty,saved);
     route.hidden = saved.stage === 1 && !hasPost;
@@ -225,9 +287,13 @@ function mainMenu() {
     showRoute();
     difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
   });
+  const archive = button('Archivo de Maix', () => openArchive(savedRoute().stage, seen, replayScene));
   options.append(launch, button('Elegir personaje', selector), button('Mapa de misiones', atlas),
-    button('Forja', () => openForge(wardrobe,agents[selected])), difficultyButton, route, secret);
-  panel.append(options, hero, summary);
+    button('Forja', () => openForge(wardrobe,agents[selected])), difficultyButton, route, archive, secret);
+  panel.append(options, hero, bars, summary);
+  for (const name of [game.hero, ...(game.partner ? [game.partner.hero] : [])]) setHeroSheet(name, wardrobe.sheet(name, getHeroSheet(name)));
+  patrolFrame = 0;
+  patrol = createPatrol(savedRoute().stage, { hero: game.hero, partner: game.partner, gear: worn() });
   launch.focus();
 }
 
@@ -290,25 +356,43 @@ function selector() {
   panel.querySelector<HTMLButtonElement>('.primary')!.focus({ preventScroll: true });
 }
 
+// Loadout, colors and ranks as the simulation and the drawings expect them.
+function worn(): typeof game.gear {
+  const clothing=equipped(wardrobe,'clothing'), armor=equipped(wardrobe,'armor');
+  return {...loadout(wardrobe),kit:{
+    ranks:Array.from({length:7},(_,i)=>rank(wardrobe,'weapon'+i)),
+    colors:Array.from({length:7},(_,i)=>tint(wardrobe,'weapon'+i)),
+    clothing:Number(clothing.at(-1)),armor:Number(armor.at(-1)),
+    clothTint:tint(wardrobe,clothing),armorTint:tint(wardrobe,armor),
+    mobility:rank(wardrobe,clothing),protection:rank(wardrobe,armor)
+  }};
+}
+
+// The archive replays scenes without touching any progress.
+function replayScene(play: (panel: HTMLElement, team: typeof game, done: () => void) => void) {
+  mode = 'cinema';
+  panel.className = '';
+  panel.replaceChildren();
+  play(panel, Object.assign(create(agents[selected], agents[second]), { gear: worn() }), mainMenu);
+}
+
 function start(resumePost=false) {
   el('watch').hidden = true;
   game = finalBattle ? giantMission(agents[selected],agents[second],difficulty)
     : inside ? interior(inside,agents[selected],agents[second],difficulty,Math.random)
     : game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
     : mission(entry, agents[selected], agents[second], difficulty);
-  game.gear=loadout(wardrobe);
-  const clothing=equipped(wardrobe,'clothing'), armor=equipped(wardrobe,'armor');
+  game.gear=worn();
   const weapon=Number(equipped(wardrobe,'weapon').at(-1));
   game.weapon=weapon===5 ? 0 : weapon===6 ? 2 : weapon;
   if(game.partner)game.partner.weapon=game.weapon;
-  game.gear.kit={
-    ranks:Array.from({length:7},(_,i)=>rank(wardrobe,'weapon'+i)),
-    colors:Array.from({length:7},(_,i)=>tint(wardrobe,'weapon'+i)),
-    clothing:Number(clothing.at(-1)),armor:Number(armor.at(-1)),
-    clothTint:tint(wardrobe,clothing),armorTint:tint(wardrobe,armor),
-    mobility:rank(wardrobe,clothing),protection:rank(wardrobe,armor)
-  };
+  game.gear.armor+=plates(game.gear.kit!.armor);
   coins=new Coins();
+  if (!finalBattle) scatter(game, Math.random);
+  director = finalBattle ? undefined : new Director(difficulty, inside ? 'cave' : game.operation ? 'operation' : 'sector', Math.random);
+  if (!finalBattle) game.caves = placeCaves(game);
+  caveBook.done = new Set(recordBook().interior);
+  announced=false;
   try { storage?.setItem('relevo.difficulty',difficulty); } catch { /* Session only. */ }
   const restored = !finalBattle && resumePost
     && posts.restore(game,difficulty,entry,inside);
@@ -358,19 +442,12 @@ function introduction(rescued?:ReturnType<typeof processRescues>) {
 
 function showIntro(complete:()=>void) {
   if (game.operation) {
-    const side=stories[game.operation-1];
-    overlay(side.title,side.story+' '+side.objective);
-    panel.append(button('Desplegar ▶',complete,'primary'));
-    panel.querySelector('button')!.focus();
+    reveal(panel,game,stories[game.operation-1],complete);
   } else if (!game.secret && game.stage===1) {
-    panel.replaceChildren();
-    music.pause();
-    seen.play('rewind',finish=>rewind(finish,sound.muted?0:movie.volume),()=>{
-      if (!sound.muted) void music.play().catch(()=>{});
-      seen.play('anden',finish=>prologue(panel,false,finish),complete);
-    });
+    seen.play('opening',finish=>openStory(panel,game,()=>sound.muted?0:movie.volume,(hero,line)=>sound.say(hero,undefined,line),finish),complete);
   } else if (game.secret) seen.play('nido',finish=>prologue(panel,true,finish),complete);
-  else seen.play('briefing:'+game.stage,finish=>briefing(panel,game.stage,finish),complete);
+  else seen.play('intro:'+game.stage,
+    finish=>briefing(panel,game,line=>sound.say(game.hero,undefined,line),finish),complete);
 }
 
 function resume() {
@@ -385,20 +462,22 @@ function resume() {
   canvas.focus({ preventScroll: true });
   sound.unlock();
   if (!sound.muted) void music.play().catch(() => {});
+  announce();
 }
 
 function enterInterior(id:number) {
-  suspended={game,fruits,coins,camera,track:music.src,time:music.currentTime};
+  suspended={game,fruits,coins,director,camera,track:music.src,time:music.currentTime};
   inside=id;
   start(true);
 }
 
 function returnToSector() {
   if(!suspended)return;
-  ({game,fruits,coins,camera}=suspended);
+  ({game,fruits,coins,director,camera}=suspended);
   music.src=suspended.track;
   music.currentTime=suspended.time;
   suspended=undefined;
+  crouched=[true,true];
   inside=kick=0;
   showRescues();
   resume();
@@ -412,11 +491,12 @@ function pause(reason: string) {
     el('help').textContent = 'Izquierda: mover · Derecha: apuntar y disparar · Tocá Continuar para volver';
   }
   overlay('Pausa', `${reason} · ${game.hero} · ${game.scene}`);
-  panel.append(button('Continuar', resume, 'primary'), button('Reiniciar', () => start()), button('Menú principal', mainMenu));
+  panel.append(button('Continuar', resume, 'primary'),
+    confirmButton('Reiniciar', '¿Reiniciar desde el principio?', () => start()), leaveButton());
   if (inside) panel.append(button('Volver al sector',returnToSector));
-  else if(!finalBattle && !game.operation && !game.secret) {
+  else if(!finalBattle && !game.secret) {
     const book=recordBook();
-    for(const id of [game.stage*2-1,game.stage*2]) {
+    for(const {id} of game.caves) {
       const tag=book.interior.includes(id)?'✓ ':posts.latest(difficulty,0,id)?'Continuar · ':'';
       panel.append(button(tag+'Subnivel '+(id%2?'A':'B')+' · '+interiorNames[id-1],()=>enterInterior(id)));
     }
@@ -429,18 +509,24 @@ function finish() {
   pauseButton.disabled = true;
   if (inside || finalBattle) {
     const won=game.ending!=='Game Over' && (game.ending==='Etapa superada'||game.events.includes('win')||game.ending==='Sol extinguido');
-    const persistent=!won || !inside || completion.record(difficulty,'interior',inside);
+    const persistent=!won || (inside ? completion.record(difficulty,'interior',inside) : completion.record(difficulty,'giant',1));
+    const credits=!won ? 0 : finalBattle ? reward(wardrobe,difficulty+':giant',10) : reward(wardrobe,difficulty+':interior:'+inside,5);
     if (won && inside) posts.clear(difficulty,0,inside);
+    const closing = () => {
     const book=recordBook();
     const title=won ? (inside?'Subnivel superado':'Sol extinguido') : game.ending;
-    const detail=finalBattle && won ? 'El Sol Hueco se apagó. Por primera vez, la radio está en silencio.' :
-      game.scene+' · '+book.total+'/50 victorias'+(!persistent?' · Solo en esta pestaña':'');
+    const detail=(finalBattle && won ? 'El Sol Hueco se apagó. Por primera vez, la radio está en silencio.' :
+      game.scene+' · '+book.total+'/50 victorias')+(credits?' · +'+credits+' créditos':'')+(!persistent?' · Solo en esta pestaña':'');
     overlay(title,detail);
-    if(inside)panel.append(button('Volver al sector',returnToSector,'primary'));
+    const post=postButton();
+    panel.append(...post);
+    if(inside)panel.append(button('Volver al sector',returnToSector,post.length?'':'primary'));
     if(!won)panel.append(button('Reintentar',()=>start(),inside?'':'primary'));
-    panel.append(button('Menú principal',mainMenu));
+    panel.append(leaveButton());
     panel.querySelector('button')!.focus();
-    return;
+    };
+    if (won && finalBattle) return seen.play('ending:Sol extinguido', done => act(done, 'Sol extinguido'), closing);
+    return closing();
   }
   if (game.operation) {
     const id=game.operation;
@@ -449,7 +535,8 @@ function finish() {
     if (won) posts.clear(difficulty,id);
     const credits=won ? clearSide(id) : 0;
     overlay(game.ending,won ? side.ending+(credits?' · +'+credits+' créditos':'') : side.objective);
-    panel.append(button('Mapa de misiones',()=>{mainMenu();atlas()},'primary'),button('Reintentar',()=>start()),button('Menú principal',mainMenu));
+    const post=postButton();
+    panel.append(...post,button('Mapa de misiones',()=>{mainMenu();atlas()},post.length?'':'primary'),button('Reintentar',()=>start()),button('Menú principal',mainMenu));
     panel.querySelector('button')!.focus();
     return;
   }
@@ -459,9 +546,25 @@ function finish() {
   }
   awards.record(game.ending);
   const credits=game.events.includes('win') ? reward(wardrobe,difficulty+':main:'+game.stage,6) : 0;
+  if (game.events.includes('win')) return seen.play('ending:'+game.ending, done => act(done, game.ending as Finale), () => results(credits));
+  results(credits);
+}
+
+// Show an acted ending, then return to the menus.
+function act(done: () => void, ending: Finale) {
+  mode = 'cinema';
+  inputEnabled(false);
+  panel.hidden = false;
+  panel.className = '';
+  el('hud').hidden = el('hint').hidden = el('banner').hidden = el('notice').hidden = true;
+  finale(panel, ending, game, () => { mode = 'end'; done(); });
+}
+
+function results(credits: number) {
   overlay(game.ending, `${epilogue(game.ending)} ${game.hero} · ${game.saved}/20 rescates · ${game.score} puntos`+(credits?' · +'+credits+' créditos':''));
   if (game.events.includes('win')) sound.say(game.hero, 'win');
-  panel.append(button('Reiniciar', () => start(), 'primary'), button('Menú principal', mainMenu));
+  const post = postButton();
+  panel.append(...post, button('Reiniciar', () => start(), post.length ? '' : 'primary'), button('Menú principal', mainMenu));
   panel.querySelector('button')!.focus({ preventScroll: true });
 }
 
@@ -501,7 +604,7 @@ function navigate(choice: 'left'|'right'|'up'|'down'|'accept'|'back') {
   }
   if (choice === 'back') {
     if (mode === 'pause') resume();
-    else if (mode === 'end') mainMenu();
+    else if (mode === 'end') suspended ? returnToSector() : mainMenu();
     else if (mode === 'select') panel.querySelector<HTMLButtonElement>('.back')!.click();
   } else if (choice === 'accept') {
     if (mode === 'select' && focused?.matches('.agent[aria-pressed=true]')) mainMenu();
@@ -581,7 +684,7 @@ function showRescues(announce = false) {
   const targets = game.items.filter(item => item.kind === 'rescue');
   const saved = targets.filter(item => item.active);
   const hunt=game.operation && game.operation%2===0;
-  const label = hunt ? 'Élites '+(2-game.enemies.filter(e=>e.special && e.special>=15).length)+'/2' : targets.length ? `Rescates ${saved.length}/${targets.length}` : '';
+  const label = hunt ? 'Élites '+(2-game.enemies.filter(e=>e.special && e.special>=15 && e.special<=17).length)+'/2' : targets.length ? `Rescates ${saved.length}/${targets.length}` : '';
   if (announce && saved.length && label !== el('rescues').textContent) {
     notify(`Civil a salvo · ${label}`);
     sound.say(game.hero, 'rescue');
@@ -615,6 +718,12 @@ const advance = clock(() => {
   const previousPost=game.checkpoint;
   coins.before(game);
   step(game, input, partner);
+  director?.tick(game, splitScreen() && game.partner
+    ? [game.player, game.partner.player].map(p => [splitOffset(p.x), splitOffset(p.x) + 192]) : [[camera, camera + 384]]);
+  // A fresh press on a mouth; the running sector waits outside.
+  const mouth = !game.ending && ((input.down && !crouched[0] && caveAt(game.caves, game.player)) ||
+    (partner.down && !crouched[1] && game.partner && caveAt(game.caves, game.partner.player)));
+  crouched = [input.down, partner.down];
   const collected=coins.after(game,!!inside || game.secret);
   if(collected) {
     wardrobe.collectCoins(collected);
@@ -632,6 +741,10 @@ const advance = clock(() => {
     }
   }
   if (game.events.includes('pickup')) showRescues(true);
+  if (!noticeEnd) {
+    const tip = tips.next(game);
+    if (tip) notify('Consejo · ' + tip, 4500);
+  }
   if (finalBattle && !game.ending && !game.enemies.length) {
     game.ending='Sol extinguido';
     sound.play(['win']);
@@ -666,7 +779,8 @@ const advance = clock(() => {
     const call=radioLine(game.hero,game.stage,changing);
     if (changing) sound.mutation(game.stage);
     sound.say(game.hero,undefined,call);
-    notify(finalBattle ? giantName : changing ? call : bossNames[game.stage-1]);
+    if (changing) notify(call,3500);
+    else banner('PELIGRO', finalBattle ? giantName : bossNames[game.stage-1], game.hero+': '+call, true);
   }
   if (scene !== game.scene) {
     music.src = 'artifacts/audio/estacion.wav';
@@ -681,13 +795,28 @@ const advance = clock(() => {
   sound.play(game.events);
   kick = game.events.some(e => e === 'hit' || e === 'boom') ? 5 : Math.max(0, kick - 1);
   if (game.ending) finish();
-  else if(rescued) introduction(rescued);
+  else if(rescued && !seen.has(rescued.file)) introduction(rescued);
+  else if (mouth) enterInterior(mouth.id);
+});
+
+// Half rate is enough behind a menu, and one still picture when motion is reduced.
+let patrol: ReturnType<typeof createPatrol> | undefined;
+let patrolFrame = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const patrolClock = clock(() => {
+  if (!patrol) return;
+  const look = patrol.tick(patrolFrame);
+  if (patrolFrame++ % 2 === 0) paintScene(ctx, patrol, look, patrolFrame, true);
 });
 
 function frame(now: number) {
+  patrolClock(now, mode === 'main' && !document.querySelector('dialog[open]') && !(calm.matches && patrolFrame > 0));
   if (mode !== 'play') menuInput();
   advance(now, mode === 'play');
-  if (noticeTicks && --noticeTicks === 0) el('notice').hidden = true;
+  if (noticeEnd && now >= noticeEnd) {
+    noticeEnd = 0;
+    el('notice').hidden = true;
+  }
   if (mode !== 'play') {
     requestAnimationFrame(frame);
     return;
@@ -700,6 +829,8 @@ function frame(now: number) {
     drawWorld(ctx, game, offset);
     fruits.draw(ctx, offset);
     coins.draw(ctx,offset);
+    director?.draw(ctx,offset);
+    if (inside) drawGloom(ctx, game, offset);
     if (pirate) radioCat(ctx, game.player.x - offset, game.player.y, game.tick);
   };
   if (game.partner && splitScreen()) {
@@ -742,6 +873,10 @@ function updateLabel(id: string, text: string) {
 }
 
 loadArt().then(() => {
+  try { sessionStorage.removeItem('relevo.boot'); } catch { /* Nothing to clear. */ }
   mainMenu();
   requestAnimationFrame(frame);
-}).catch(() => overlay('No se cargó el arte', 'Comprobá los archivos y recargá la página.'));
+}).catch(() => {
+  overlay('No se cargó el arte', 'Comprobá que la terminal del servidor siga abierta.');
+  panel.append(button('Reintentar', () => location.reload(), 'primary'));
+});

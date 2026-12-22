@@ -2,6 +2,8 @@
 
 El ZIP de 0.5.2 se reemplazó el 22 de diciembre de 2026. Si lo descargaste antes, bajalo de nuevo para tener los puestos de control, los subniveles, El Sol Hueco, la Forja por piezas, las monedas y las voces grabadas.
 
+> **Este código va más adelante que el ZIP.** Ya tiene la apertura y los finales actuados, las cavernas dentro de los niveles, enemigos al azar y las dificultades nuevas. Para probarlo antes de la próxima versión, compilalo con Node 24 (`node build.mjs`) y serví la carpeta `dist`.
+
 **Para jugar**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
 
 ## Jugar en Windows, macOS o Linux
@@ -54,7 +56,7 @@ Maix corre a velocidad intermedia. Al recoger el turbo obtiene un 25 % más de v
 
 Cada misión suma patrullas de cuatro familias híbridas y dos minijefes. Los colosos cambian de ataque a media vida. Apuntá al corazón rojo, no a los brazos. En la misión 10, la Voz del Vacío despliega la coraza al quedar dos tercios de vida y se convierte en la Catedral de hueso al último tercio. Invoca dos élites: guardá Demonio para esa oleada. Abrí `/bestiario.html` en el servidor del juego para ver las animaciones.
 
-Vencé al jefe y entrá en la salida para pasar de misión. La gravedad disminuye en órbita. Podés saltar cada presentación con Enter. Cada nueva misión empieza con tres vidas. Reiniciar vuelve al comienzo de la misión, no al principio de la campaña.
+Vencé al jefe y entrá en la salida para pasar de misión. La gravedad disminuye en órbita. Podés saltar cada presentación con Enter. Cada nueva misión empieza con tres vidas, o cinco en Historia. Reiniciar pide confirmación y vuelve al comienzo de la misión, no al principio de la campaña. Tras un Game Over, **Volver al puesto** retoma el último puesto con al menos las vidas iniciales de la dificultad.
 
 **Continuar:** cada dificultad conserva el último puesto de campaña y puestos separados para operaciones e interiores. Para recuperar un interior, entrá al sector y abrí Pausa. Se reconstruye el puesto con el progreso guardado, no el instante exacto de salida ni los proyectiles. Las frutas activas se reinician. «Desde el inicio» permite repetir sin borrar el sector más avanzado. Al alcanzar ese sector retomás tu campaña guardada, salvo que la repetición la mejore: más civiles rescatados o la señal restaurada, sin perder ninguna de las dos cosas. Las escenas vistas o saltadas no vuelven a iniciarse automáticamente, incluso si cambiás la dificultad. El tráiler sigue disponible. Sin almacenamiento disponible, el avance solo dura en la pestaña.
 
@@ -115,7 +117,7 @@ Ejecutá el comando de servidor de tu sistema desde la carpeta `dist/` y abrí l
 
 ## Herramientas y modelo utilizado
 
-Desarrollo asistido por **GPT-6.3 Astra** (`gpt-6.3-astra`, proveedor OpenAI Codex) en Gentle Shell. Se usó para implementar y revisar código, preparar recursos y automatizar pruebas. El juego no llama a un modelo de IA durante la partida: la simulación y las decisiones de los enemigos se ejecutan localmente en TypeScript y Canvas 2D. Los retratos son SVG y las animaciones usan hojas PNG. La segunda escena del prólogo incluye una toma en primera persona de 11 segundos, con la mezcla de volumen del tráiler. Con movimiento reducido se muestra la ilustración fija. El tráiler combina cinemáticas y capturas del motor.
+Desarrollo asistido por **GPT-6.3 Astra** (`gpt-6.3-astra`, proveedor OpenAI Codex) en Gentle Shell. Se usó para implementar y revisar código, preparar recursos y automatizar pruebas. El juego no llama a un modelo de IA durante la partida: la simulación y las decisiones de los enemigos se ejecutan localmente en TypeScript y Canvas 2D. Los retratos son SVG y las animaciones usan hojas PNG. El prólogo incluye una toma en primera persona de 11 segundos, con el volumen del tráiler. Con movimiento reducido se omite esa toma. **Archivo de Maix**, en el menú, repite las escenas que ya viviste. El tráiler combina cinemáticas y capturas del motor.
 
 Música: diez temas de misión y cuatro temas de jefe en `artifacts/audio/`. El Nido conserva el tema de Gentle Stream, chiptune 120 BPM, seed 7319, 16 compases. Efectos y rugidos sintetizados con Web Audio; las 80 líneas tácticas forman parte del catálogo de grabaciones. Las cinemáticas son tomas de Blender con animación de cámara y efectos en posproducción.
 
@@ -127,9 +129,46 @@ Desde **Pausa** en cada sector principal elegí subnivel A o B. Volvé al sector
 
 La primera baja y luego una de cada tres sueltan una moneda. Recogela con cualquiera de los jugadores: vale un crédito, o dos en los interiores y el Nido. La Forja muestra la pieza equipada, el cambio al sustituirla y el siguiente rango. Cada rango individual cuesta **1 crédito** y suma **5 %** de la base, hasta cuatro rangos (+20 %). Las armas mejoran el daño por proyectil, la ropa la velocidad y las armaduras el tiempo de protección tras un golpe. El color no cambia las estadísticas. Las mejoras generales son independientes.
 
+Cada ropa y armadura de la Forja tiene además una ventaja propia, para los dos jugadores:
+
+| Pieza | Ventaja |
+| --- | --- |
+| Base | 0,5 s más de protección al reaparecer |
+| Océano | Escudo y velocidad duran 1 s más |
+| Aurora | Atrae las monedas cercanas |
+| Ligera | Corrés un 5 % más rápido |
+| Blindada | Absorbe 1 golpe por misión |
+| Titán | Absorbe 2 golpes por misión |
+
+La primera victoria en cada dificultad paga 10 créditos contra El Sol Hueco.
+
+## Dificultad
+
+| Modo | Cómo se juega |
+| --- | --- |
+| Historia | 5 vidas, disparos más lentos y más pausa entre ataques |
+| Arcade | 3 vidas, el combate original |
+| Pesadilla | 3 vidas, ráfagas dobles, menos pausa y jefes que alternan patrones desde la primera fase |
+
+La vida de los enemigos también cambia, y cada modo llena más los recorridos:
+
+| Enemigos en total | Historia | Arcade | Pesadilla |
+| --- | --- | --- | --- |
+| 10 misiones | 937 | 1.134 | 1.344 |
+| 20 operaciones | 356 | 452 | 615 |
+| 20 cavernas | 449 | 587 | 690 |
+
+A eso se suman llegadas al azar durante la partida: voladores que bombardean o caen en picada, francotiradores en las plataformas y morteros en el suelo. Si te quedás arriba, llegan más voladores. Lo que aparece a la vista se anuncia antes con una marca roja.
+
+## Cavernas
+
+Cada sector esconde dos cavernas y cada operación una, con entrada en el camino. Parate en la boca y agachate para bajar; el nivel te espera donde lo dejaste. También se entra desde Pausa. Son oscuras y están infestadas: conviene llegar con mejoras de la Forja. La primera victoria en cada una paga 5 créditos.
+
+El aviso antes de cada ataque dura lo mismo en los tres modos.
+
 Abrí **Mapa de misiones** en el menú principal. Cada sector alcanzado habilita dos operaciones: A (accesible, rescatar a dos civiles) e I (intensa, eliminar dos élites). Volvé a la salida para completar el encargo. El mapa registra el avance de cada dificultad sin alterar tus rescates de campaña.
 
-La primera victoria en cada misión por dificultad paga 6 créditos en la campaña o en una operación intensa y 3 en una accesible. En **Forja**, cada rango de armadura, potencia o habilidad cuesta 3 créditos, hasta tres rangos. Pulso gemelo y Láser pesado cuestan 6 cada uno. Los créditos son los mismos del vestuario. Las cinco armas originales siguen siendo gratuitas. Usá el arma 1 para el pulso doble y la 3 para el láser pesado. Cada rango de armadura absorbe un impacto por misión para el equipo; la potencia suma daño por proyectil y la habilidad acelera la carga de Maix o mejora el impulso aéreo.
+La primera victoria en cada misión por dificultad paga 6 créditos en la campaña o en una operación intensa y 3 en una accesible. En **Forja**, cada rango de armadura, potencia o habilidad cuesta 3 créditos, hasta tres rangos. Pulso gemelo y Láser pesado cuestan 6 cada uno. Los créditos son los mismos del vestuario. Las cinco armas originales siguen siendo gratuitas. Usá el arma 1 para el pulso doble y la 3 para el láser pesado. Cada rango de armadura absorbe un impacto por misión para el equipo; la potencia suma 20 % del daño base y la habilidad acelera la carga de Maix o mejora el impulso aéreo.
 
 ## Recuerdos de Maix
 

@@ -1,4 +1,5 @@
 import { radioLine } from './radio.ts';
+import { opening, reply } from './replies.ts';
 
 export const radio = {
   brasa: { hero: 'Brasa', voice: 'es-CO-SalomeNeural', pitch: 1.06, rate: 1.1, start: '¡Cúbranme! Llevo la señal.',
@@ -20,6 +21,8 @@ export const recordings = Object.entries(radio).flatMap(([id, profile]) => {
   for (let stage = 1; stage <= 10; stage++) {
     lines.push(clip(`boss-${stage}`, radioLine(hero, stage, false)),
       clip(`mutation-${stage}`, radioLine(hero, stage, true)));
+    lines.push(clip(`intro-${stage}`, reply(hero, stage)));
   }
+  if (hero === 'Maix') opening.forEach((line, i) => lines.push(clip(`opening-${i + 1}`, line)));
   return lines;
 });
