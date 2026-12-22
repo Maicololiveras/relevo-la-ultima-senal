@@ -1,3 +1,4 @@
+import { coinReach } from './kit.ts'
 import type { Game } from './game.ts'
 import type { Enemy } from './levels.ts'
 import { height } from './physics.ts'
@@ -39,10 +40,11 @@ export class Coins {
     this.spin=g.tick/5
     const actors=g.partner?[g,g.partner]:[g]
     let credits=0
+    const reach=coinReach(g.gear.kit), slack=reach-11
     this.drops=this.drops.filter(d=>{
       d.vy+=0.35
       d.y=Math.min(d.floor,d.y+d.vy)
-      if(!actors.some(a=>Math.abs(a.player.x-d.x)<11 && a.player.y>d.y-12 && a.player.y-height(a)<d.y-2)) return true
+      if(!actors.some(a=>Math.abs(a.player.x-d.x)<reach && a.player.y>d.y-12-slack && a.player.y-height(a)<d.y-2+slack)) return true
       credits+=cavern?2:1
       g.events.push('pickup')
       return false

@@ -2,14 +2,15 @@ import type { modes } from './difficulty.ts';
 import { available } from './routes.ts';
 
 type Mode = keyof typeof modes;
-type Kind = 'main' | 'interior';
+type Kind = 'main' | 'interior' | 'giant';
+const counts = { main: 10, interior: 20, giant: 1 };
 
 export function createCompletion(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined) {
   const session = new Set<string>();
   const key = (mode: Mode, kind: Kind, id: number) => `relevo.completion.${mode}.${kind}.${id}`;
 
   function record(mode: Mode, kind: Kind, id: number): boolean {
-    if (!Number.isInteger(id) || id < 1 || id > (kind === 'main' ? 10 : 20)) return false;
+    if (!Number.isInteger(id) || id < 1 || id > counts[kind]) return false;
     const flag = key(mode, kind, id);
     session.add(flag);
     if (!storage) return false;
@@ -42,5 +43,8 @@ export function createCompletion(storage: Pick<Storage, 'getItem' | 'setItem'> |
     return { main, interior, total, unlocked: total === 50 };
   }
 
-  return { record, status };
+  // El Sol Hueco comes after the 50 victories and is not one of them.
+  const beaten = (mode: Mode) => won(key(mode, 'giant', 1));
+
+  return { record, status, beaten };
 }

@@ -114,11 +114,47 @@ export class Wardrobe {
   };
   private cache = new Map<Hero, { original: CanvasImageSource, canvas: HTMLCanvasElement }>();
   private refresh?: () => void;
+  private last: string | null = null; // The record this tab last read or wrote.
+  private pending: (() => unknown)[] = []; // Changes storage has not accepted yet.
 
-  constructor() {
+  constructor() { this.sync(); }
+
+  // Adopt what another tab saved, then repeat this tab's unsaved changes on top.
+  // Returns whether storage could be read: writing blind could erase its credits.
+  private sync(): boolean {
+    let raw: string | null;
+    try { raw = localStorage.getItem(key) ?? null; } catch { return false; }
+    if (raw === null || raw === this.last) return true;
     try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
-      if (!Array.isArray(saved?.rescues)) return;
+      const saved = JSON.parse(raw);
+      if (!Array.isArray(saved?.rescues)) return true;
+      this.last = raw;
+      this.load(saved);
+      for (const change of this.pending) change();
+    } catch { /* Corrupt: the next save replaces it. */ }
+    return true;
+  }
+
+  // Changes re-check credits and ownership, so they can be repeated safely.
+  private commit<T>(change: () => T): T {
+    const readable = this.sync();
+    const result = change();
+    if (result) {
+      this.pending.push(change);
+      if (readable) this.save();
+      this.refresh?.();
+    }
+    return result;
+  }
+
+  private load(saved: any) {
+    for (const store of [this.missions, this.weapons, this.purchases, this.pieceRanks, this.colors,
+      this.rescues, this.owned, this.cache]) store.clear();
+    this.coins = 0;
+    this.ranks = { armor: 0, power: 0, skill: 0 };
+    this.selected = { weapon: 'weapon0', clothing: 'clothing0', armor: 'armor0' };
+    for (const hero of heroes) Object.assign(this.looks[hero], { outfit: 0, alternate: false });
+    try {
       for (const id of saved.rescues) if (typeof id === 'string' && id) this.rescues.add(id);
       for (const [id, amount] of Object.entries(saved.missions ?? {})) {
         if (typeof amount === 'number') this.recordMission(id, amount);
@@ -179,9 +215,11 @@ export class Wardrobe {
   }
 
   collectCoins(amount: number) {
-    if (!this.canEarn(amount)) return;
-    this.coins += amount;
-    this.save();
+    this.commit(() => {
+      if (!this.canEarn(amount)) return false;
+      this.coins += amount;
+      return true;
+    });
   }
 
   private recordMission(id: string, amount: number) {
@@ -191,9 +229,7 @@ export class Wardrobe {
   }
 
   reward(id: string, amount: number) {
-    if (!this.recordMission(id, amount)) return 0;
-    this.save();
-    return amount;
+    return this.commit(() => this.recordMission(id, amount)) ? amount : 0;
   }
 
   get loadout() { return { ...this.ranks, weapon: Math.max(0, special.indexOf(this.selected.weapon)) }; }
@@ -218,6 +254,10 @@ export class Wardrobe {
   }
 
   customize(id: string, action: Action, color?: number) {
+    return this.commit(() => this.apply(id, action, color));
+  }
+
+  private apply(id: string, action: Action, color?: number) {
     const piece = pieces.find(p => p.id === id);
     if (!piece) return false;
     if (action === 'buy') {
@@ -229,43 +269,50 @@ export class Wardrobe {
       this.pieceRanks.set(id, this.rank(id) + 1);
     } else if (action === 'color' && validColor(color)) this.colors.set(id, color);
     else return false;
-    this.save();
     return true;
   }
 
   upgrade(stat: Stat) {
-    if (!stats.includes(stat) || this.ranks[stat] >= maxRank || this.credits < rankCost) return;
-    this.ranks[stat]++;
-    this.save();
+    this.commit(() => {
+      if (!stats.includes(stat) || this.ranks[stat] >= maxRank || this.credits < rankCost) return false;
+      this.ranks[stat]++;
+      return true;
+    });
   }
 
   ownsWeapon(id: number) { return id === 0 || this.weapons.has(id); }
 
   selectWeapon(id: number) {
-    if (!Number.isInteger(id) || !special[id] || this.selected.weapon === special[id]) return;
-    const piece = pieces.find(p => p.id === special[id])!;
-    if (!this.ownsWeapon(id) && !this.purchase(piece)) return;
-    this.customize(piece.id, 'equip');
+    this.commit(() => {
+      if (!Number.isInteger(id) || !special[id] || this.selected.weapon === special[id]) return false;
+      const piece = pieces.find(p => p.id === special[id])!;
+      if (!this.ownsWeapon(id) && !this.purchase(piece)) return false;
+      return this.apply(piece.id, 'equip');
+    });
   }
 
   appearance(hero: Hero) { return { ...this.looks[hero] }; }
 
   private save() {
     try {
-      localStorage.setItem(key, JSON.stringify({
+      const raw = JSON.stringify({
         rescues: [...this.rescues], coins: this.coins, owned: [...this.owned], looks: this.looks,
         missions: Object.fromEntries(this.missions), ranks: this.ranks, weapons: [...this.weapons], weapon: this.loadout.weapon,
         selected: this.selected, purchases: [...this.purchases],
         pieceRanks: Object.fromEntries(this.pieceRanks), colors: Object.fromEntries(this.colors),
-      }));
+      });
+      localStorage.setItem(key, raw);
+      this.last = raw;
+      this.pending = [];
     } catch { /* Keep playing with session-only changes. */ }
-    this.refresh?.();
   }
 
   earn(id: string) {
-    if (!id || this.rescues.has(id) || !this.canEarn(1)) return;
-    this.rescues.add(id);
-    this.save();
+    this.commit(() => {
+      if (!id || this.rescues.has(id) || !this.canEarn(1)) return false;
+      this.rescues.add(id);
+      return true;
+    });
   }
 
   mount(container: HTMLElement, hero: Hero, onChange: () => void) {
@@ -291,21 +338,27 @@ export class Wardrobe {
       action.textContent = locked() ? 'Comprar · 1' : selected === look.outfit ? 'En uso' : 'Equipar';
       status.textContent = ` Créditos: ${this.credits}` + (locked() && !this.credits ? ' · Rescata a alguien' : '');
     };
-    const apply = () => {
+    const apply = (change: () => boolean) => {
+      if (!this.commit(change)) return refresh();
       this.cache.delete(hero);
-      this.save();
       onChange();
     };
     outfit.onclick = () => { selected = (selected + 1) % clothes.length; refresh(); };
-    cut.onclick = () => { look.alternate = !look.alternate; apply(); };
+    cut.onclick = () => {
+      const alternate = !look.alternate;
+      apply(() => { look.alternate = alternate; return true; });
+    };
     action.onclick = () => {
-      if (selected === look.outfit) return;
-      if (locked()) {
-        if (!this.credits) return;
-        this.owned.add(hero);
-      }
-      look.outfit = selected;
-      apply();
+      const wanted = selected;
+      apply(() => {
+        if (wanted === look.outfit) return false;
+        if (wanted === 2 && !this.owned.has(hero) && !this.purchases.has('clothing2')) {
+          if (!this.credits) return false;
+          this.owned.add(hero);
+        }
+        look.outfit = wanted;
+        return true;
+      });
     };
     refresh();
   }

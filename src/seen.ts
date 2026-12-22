@@ -1,14 +1,18 @@
 export function createSeen(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined) {
   const session = new Set<string>();
 
-  function play(id: string, present: (finish: () => void) => void, done: () => void): void {
-    const key = `relevo.seen.${id}`;
+  function has(id: string): boolean {
     if (!session.has(id)) {
       try {
-        if (storage?.getItem(key) === '1') session.add(id);
+        if (storage?.getItem(`relevo.seen.${id}`) === '1') session.add(id);
       } catch { /* Session only. */ }
     }
-    if (session.has(id)) return done();
+    return session.has(id);
+  }
+
+  function play(id: string, present: (finish: () => void) => void, done: () => void): void {
+    const key = `relevo.seen.${id}`;
+    if (has(id)) return done();
 
     let finished = false;
     present(() => {
@@ -20,5 +24,5 @@ export function createSeen(storage: Pick<Storage, 'getItem' | 'setItem'> | undef
     });
   }
 
-  return { play };
+  return { has, play };
 }

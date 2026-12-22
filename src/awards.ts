@@ -1,7 +1,7 @@
 const badges = new Map([
   ['break', 'Demolición · Rompé una caja de suministros'],
   ['secret', 'Bajo el andén · Entrá en el nido'],
-  ['Rescate', 'Nadie atrás · Evacuá a ambos civiles'],
+  ['Rescate', 'Nadie atrás · Evacuá a los 20 civiles'],
   ['Cuarentena', 'Protocolo gris · Sellá el andén'],
   ['Señal restaurada', 'Antídoto · Silenciá el nido'],
   ['konami', 'Frecuencia pirata · Encontrá el código clásico'],

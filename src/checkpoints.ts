@@ -5,7 +5,7 @@ import {stageNames, type Item} from './levels.ts'
 import {operation} from './operations.ts'
 import {spawn} from './physics.ts'
 import {interior as createInterior} from './interiors.ts'
-import {maxRank} from './wardrobe.ts'
+import {maxPlates} from './kit.ts'
 
 type Mode=keyof typeof modes
 type Snapshot=Progress & {
@@ -31,7 +31,7 @@ function world(id:number,interior:number,entry:Progress,hero:Hero,partner:Hero|u
 }
 
 function valid(s:Snapshot,mode:Mode,id:number,interior:number,base?:Game) {
-  if(!s || s.mode!==mode || s.operation!==id || s.interior!==interior || !count(s.armor,maxRank) ||
+  if(!s || s.mode!==mode || s.operation!==id || s.interior!==interior || !count(s.armor,maxPlates) ||
     !heroes.includes(s.hero) || (s.partner!==undefined && !heroes.includes(s.partner)) || !s.entry) return false
   const {stage,score,saved,signal}=s.entry
   if(!count(stage,stageNames.length) || !stage || !count(score) || !count(saved,2*(stage-1)) || typeof signal!=='boolean') return false
@@ -105,7 +105,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     if(!base || base.stage!==stage) return false
     // Patrols move but retain their home. Ambushes are appended at runtime and
     // consume the front of the queue; reissue only those still alive.
-    const killed=base.enemies.flatMap((e,i)=>g.enemies.some(live=>live.wave===undefined && live.home===e.home &&
+    const killed=base.enemies.flatMap((e,i)=>g.enemies.some(live=>live.wave===undefined && !live.wild && live.home===e.home &&
       live.kind===e.kind && live.special===e.special) ? [] : [i])
     const collected=g.items.flatMap((item,i)=>
       (pickup(item) ? !item.active : (item.kind==='rescue' || item.kind==='checkpoint') && item.active) ? [i] : [])

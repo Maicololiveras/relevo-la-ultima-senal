@@ -43,6 +43,7 @@ test('invalid or overflowing coin totals never change earnings or the save', t =
     data.set('relevo.wardrobe', JSON.stringify({ rescues: ['a'], coins }));
     assert.equal(new Wardrobe().credits, 1);
   }
+  data.delete('relevo.wardrobe'); // Otherwise the open tab adopts the foreign record.
   w.collectCoins(Number.MAX_SAFE_INTEGER - 4);
   w.earn('b');
   assert.equal(w.credits, Number.MAX_SAFE_INTEGER);
