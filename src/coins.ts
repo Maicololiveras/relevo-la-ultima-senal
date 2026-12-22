@@ -21,14 +21,15 @@ export class Coins {
     for(const e of this.living) {
       if(e.hp>0 || this.kills++%3!==0) continue
       // Land on permanent terrain, including the nearest ledge for kills over pits.
-      const ground=g.solids.filter(s=>s.kind==='solid' || s.kind==='oneway')
-      const below=ground.filter(s=>s.y>=e.y)
       let x=e.x, floor=e.y, distance=Infinity
-      // Below the lip of a pit nothing remains underneath: use the ledges above.
-      for(const s of below.length?below:ground) {
+      for(const s of g.solids) {
+        if(s.kind!=='solid' && s.kind!=='oneway') continue
         const center=Math.max(s.x+6,Math.min(e.x,s.x+s.w-6))
         const dx=Math.abs(center-e.x)
-        if(dx<distance || (dx===distance && s.y<floor)) {
+        // Nearest column first; within it, the first surface underneath, else the closest above.
+        const fall=s.y-e.y, best=floor-e.y
+        const higher=fall>=0 ? best<0 || fall<best : best<0 && fall>best
+        if(dx<distance || (dx===distance && higher)) {
           x=center; floor=s.y; distance=dx
         }
       }

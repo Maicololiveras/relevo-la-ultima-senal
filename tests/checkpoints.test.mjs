@@ -249,6 +249,9 @@ test('advancing with full storage replaces the post in one write and keeps the c
   // Space returns: the first post of the new sector still carries the campaign entry.
   disk.setItem=write
   const g=mission(next,'Brasa','Tiza',mode); touch(g,posts(g)[0]); assert.ok(reload.save(g,mode,next))
+  // A damaged post may not promote the campaign it mentions.
+  disk.data.set('relevo.checkpoint.Historia.0',JSON.stringify({mode:'Historia',entry:next}))
+  assert.deepEqual(reload.campaign('Historia'),progress())
   const last=createCheckpoints(disk)
   assert.deepEqual(last.campaign(mode),next); assert.ok(last.canResume(mode,next))
 

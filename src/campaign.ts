@@ -56,10 +56,12 @@ export function rejoin(run:Progress,saved:Progress,held=saved):{entry:Progress,r
 }
 
 // This tab's copy covers a disk that refused the write or can no longer be read;
-// otherwise the disk wins, since another tab may have written it.
+// otherwise the disk wins, since another tab may have written it. A pending copy
+// never outranks a better run at the same sector.
 export function newest(copy:{entry:Progress,persistent:boolean}|undefined,disk:Progress):Progress {
   if(!copy || copy.entry.stage<disk.stage) return disk
-  return copy.entry.stage>disk.stage || !copy.persistent ? copy.entry : disk
+  if(copy.entry.stage>disk.stage) return copy.entry
+  return copy.persistent || better(disk,copy.entry) ? disk : copy.entry
 }
 
 const key=(mode:Mode)=>`relevo.campaign.${mode}`

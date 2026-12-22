@@ -59,7 +59,9 @@ test('two overlapping players collect a single credit together', () => {
 test('a kill below the lip of a pit leaves its coin on the nearest ledge', () => {
   const g = create('Brasa');
   const coins = new Coins();
-  g.solids = [{kind:'solid', x:0, y:180, w:200, h:40}, {kind:'solid', x:260, y:180, w:200, h:40}];
+  // The low platform far away must not attract the coin.
+  g.solids = [{kind:'oneway', x:700, y:210, w:80, h:8}, {kind:'solid', x:0, y:180, w:200, h:40},
+    {kind:'solid', x:260, y:180, w:200, h:40}];
   Object.assign(g.enemies[0], {x:215, y:205});
   Object.assign(g.player, {x:20, y:180});
   frame(coins, g, false, true);

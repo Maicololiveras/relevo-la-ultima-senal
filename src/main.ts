@@ -591,7 +591,11 @@ function showRescues(announce = false) {
 }
 
 function savedRoute() {
-  return newest(session.get(difficulty), posts.campaign(difficulty));
+  const disk = posts.campaign(difficulty);
+  const route = newest(session.get(difficulty), disk);
+  // Remember what was read, in case storage stops answering later.
+  if (route === disk) session.set(difficulty, { entry: disk, persistent: true });
+  return route;
 }
 
 function postNumber() {

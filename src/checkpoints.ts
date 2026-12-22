@@ -149,7 +149,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
       const slot=key(mode,0,0)
       try {
         if(storage.getItem(slot)===null) return false
-        storage.setItem(slot,JSON.stringify({entry}))
+        storage.setItem(slot,JSON.stringify({pending:true,entry}))
       } catch { return false }
       session.delete(slot)
       return true
@@ -167,7 +167,8 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     if(!storage) return progress()
     const disk=load(storage,mode)
     try {
-      const entry=parse(JSON.parse(storage.getItem(key(mode,0,0)) ?? 'null')?.entry)
+      const record=JSON.parse(storage.getItem(key(mode,0,0)) ?? 'null')
+      const entry=record?.pending===true || valid(record,mode,0,0) ? parse(record.entry) : undefined
       if(entry && (entry.stage>disk.stage || (entry.stage===disk.stage && !better(disk,entry)))) return entry
     } catch { /* Unavailable storage or malformed JSON. */ }
     return disk
