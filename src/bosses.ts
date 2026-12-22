@@ -1,5 +1,6 @@
 import type { Actor, Game } from './game.ts'
 import { enemy, type Enemy } from './levels.ts'
+import { giantName, giantTick, drawGiant } from './giant.ts'
 import { drawColossus } from './colossus.ts'
 import { height } from './physics.ts'
 import { hurt } from './weapons.ts'
@@ -77,6 +78,7 @@ function summon(g:Game,e:Boss,actors:Actor[]) {
 }
 
 export function bossTick(g:Game,e:Boss,actors:Actor[]):void {
+  if(g.scene===giantName) return giantTick(g,e,actors)
   const boss=roster[g.stage-1]
   e.maxHp??=e.hp
   e.phase??=1
@@ -129,6 +131,7 @@ export function bossTick(g:Game,e:Boss,actors:Actor[]):void {
 }
 
 export function drawBoss(c:CanvasRenderingContext2D,g:Game & {previewSmall?:boolean},e:Boss):void {
+  if(g.scene===giantName) return drawGiant(c,g,e)
   const boss=roster[(g.stage||1)-1]
   if(g.stage && !g.previewSmall) {
     drawColossus(c,g,e)
