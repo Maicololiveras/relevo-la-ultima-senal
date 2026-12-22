@@ -34,6 +34,93 @@ test('each weapon and explosion has a distinct layered attack with headroom', t 
   assert.deepEqual(render('boom','boom','boom'), render('boom'));
 });
 
+function audioGraph(t) {
+  const sources = [];
+  const node = props => ({ ...props, connect(next){ this.output = next; } });
+  const param = () => ({ values: [], setValueAtTime(v){ this.values.push(v); },
+    exponentialRampToValueAtTime(v){ this.values.push(v); } });
+  const source = props => node({ ...props, start(at){ this.at = at; sources.push(this); }, stop(end){ this.end = end; } });
+  globalThis.window = { AudioContext: class {
+    currentTime = 1;
+    sampleRate = 48000;
+    destination = {};
+    createGain(){ return node({ gain:param() }); }
+    createOscillator(){ return source({ frequency:param() }); }
+    createStereoPanner(){ return node({ pan:{} }); }
+    createDynamicsCompressor(){ return node({ threshold:{}, ratio:{}, attack:{}, release:{} }); }
+    createBuffer(_, length){ const data = new Float32Array(length); return { getChannelData:()=>data }; }
+    createBufferSource(){ return source({}); }
+  } };
+  t.after(() => { delete globalThis.window; });
+  const sound = new Sound();
+  sound.unlock();
+  return { sound, sources };
+}
+
+test('ambush, boss and stage have distinct multi-note signals', t => {
+  const { sound, sources } = audioGraph(t);
+  const signals = new Set();
+  for (const event of ['ambush','boss','stage']) {
+    sources.length = 0;
+    sound.play([event]);
+    assert.ok(new Set(sources.map(s => s.at)).size >= 2, event);
+    signals.add(sources.map(s => s.frequency.values[0]).join(','));
+  }
+  assert.equal(signals.size, 3);
+});
+
+test('hits and blasts add one short soft noise transient each and mute stops both', t => {
+  const { sound, sources } = audioGraph(t);
+  sound.play(['hit','boom','boom']);
+  const noise = sources.filter(s => s.buffer);
+  assert.equal(noise.length, 2);
+  for (const s of noise) {
+    assert.ok(new Set(s.buffer.getChannelData(0)).size > 100);
+    assert.ok(s.end > s.at && s.end - s.at < .2);
+    const peak = Math.max(...s.output.gain.values);
+    assert.ok(peak > 0 && peak <= .03);
+  }
+  sound.muted = true;
+  assert.ok(sources.every(s => s.end === undefined));
+});
+
+test('weapon positions differ and overlapping volleys share compression', t => {
+  const { sound, sources } = audioGraph(t);
+  const pans = new Set(), buses = new Set();
+  for (let i = 0; i < 5; i++) {
+    sound.play([`shot${i}`]);
+    const panner = sources.at(-1).output.output;
+    pans.add(panner.pan?.value);
+    buses.add(panner.output);
+  }
+  assert.equal(pans.size, 5);
+  assert.equal(buses.size, 1);
+  const [bus] = buses;
+  assert.ok(bus.threshold.value < -12 && bus.ratio.value > 1);
+});
+
+test('effects and local speech have independent volume controls', t => {
+  const { sound, sources } = audioGraph(t);
+  const lines = [];
+  window.SpeechSynthesisUtterance = class {};
+  window.speechSynthesis = { getVoices:()=>[{lang:'es-CO',localService:true}],
+    speak(line){ lines.push(line); }, cancel(){} };
+  assert.equal(sound.effectsVolume, 1);
+  assert.equal(sound.voiceVolume, 1);
+  sound.effectsVolume = 0;
+  sound.voiceVolume = .4;
+  sound.play(['boom']);
+  sound.say('Brasa');
+  assert.equal(sources.length, 0);
+  assert.equal(lines[0].volume, .4);
+  sound.effectsVolume = .5;
+  sound.voiceVolume = 0;
+  sound.say('Muro');
+  sound.play(['jump']);
+  assert.equal(lines.length, 1);
+  assert.equal(Math.max(...sources[0].output.gain.values), .065 * .5);
+});
+
 test('local LATAM radio gives each hero a distinct delivery and replaces stale calls', t => {
   const active = [], lines = [];
   const local = {lang:'es-CO', localService:true};
@@ -60,3 +147,11 @@ test('local LATAM radio gives each hero a distinct delivery and replaces stale c
   sound.say('Muro');
   assert.equal(active[0].voice, voices[1]);
 });
+
+test('local boss calls use the authored line and respect voice mute', t=>{
+  const {sound}=audioGraph(t); const lines=[]
+  window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}
+  window.speechSynthesis={getVoices:()=>[{lang:'es-CO',localService:true}],speak:l=>lines.push(l.text),cancel(){}}
+  sound.say('Maix',undefined,'¡Al núcleo!');sound.voiceVolume=0; sound.say('Maix',undefined,'Otra')
+  assert.deepEqual(lines,['¡Al núcleo!'])
+})

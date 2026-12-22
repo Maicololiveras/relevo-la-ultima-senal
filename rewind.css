@@ -1,0 +1,39 @@
+dialog.rewind {
+  width: min(96vw, 148dvh, 1120px); max-height: 96dvh; padding: 0;
+  background: #080f20; color: white; border: 1px solid #354563;
+  font: 500 clamp(16px, 2.3dvh, 22px)/1.42 system-ui;
+}
+.rewind::backdrop { background: #020511f5 }
+.rewind :is(svg,video) { display: block; width: 100%; margin-bottom: 1em; overflow: hidden }
+.rewind video { max-height: 52dvh; object-fit: contain; background: black }
+.rewind :is(small,h2,p,footer) { margin: 0 5% }
+.rewind small { color: #82ffbf; font: bold .78em monospace; letter-spacing: .14em }
+.rewind h2 { margin-block: .2em; font-size: 1.55em; color: #ffda73 }
+.rewind p { min-height: 4.3em; color: #edf3ff; text-wrap: pretty }
+.rewind footer { display: flex; justify-content: space-between; gap: .4em; padding-block: .6em 1em }
+.rewind button { min-height: 44px; padding-inline: .8em; color: #d0d7e7 }
+.rewind button:last-child { background: #82ffbf; color: #081426; font-weight: 800 }
+@media (orientation: portrait) {
+  .rewind svg { height: 28dvh; max-height: 58vw; object-fit: cover }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.rewind { width: 96vw; font-size: 14px }
+  .rewind :is(svg,video) { position: absolute; max-height: none; inset: 0; width: 49%; height: 100%; margin: 0 }
+  .rewind section { padding-top: 1em }
+  .rewind :is(small,h2,p,footer) { margin-inline: 52% 3% }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rewind svg { animation: rw-open .55s ease-out }
+  .rw-train { animation: rw-arrival 6s ease-out both }
+  .rw-hover { animation: rw-rise 2.7s ease-in-out infinite alternate }
+  .rw-core { animation: rw-beat 1s ease-in-out infinite alternate }
+  .rw-burst { animation: rw-fire .6s linear infinite }
+  .rw-orbit { animation: rw-spin 14s linear infinite }
+  .rw-orbit:nth-child(even) { animation-direction: reverse }
+}
+@keyframes rw-open { from { opacity: .25; clip-path: inset(40% 0) } }
+@keyframes rw-arrival { from { transform: translateX(-260px) } to { transform: translateX(120px) } }
+@keyframes rw-rise { to { transform: translateY(-14px) } }
+@keyframes rw-beat { to { filter: drop-shadow(0 0 16px #fff); opacity: .77 } }
+@keyframes rw-fire { to { stroke-dashoffset: -232 } }
+@keyframes rw-spin { to { transform: rotate(-360deg) } }

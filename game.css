@@ -99,4 +99,37 @@ dialog button { color: var(--signal); font-weight: 600 }
   .selector .options button { padding-inline: 3px }
   .options .primary { flex-basis: auto }
 }
+/* Title: pair the campaign commands with the equipped portrait. */
+#version { color: #bed6e0; font-size: .85rem }
+main:not(:has(.home)) #version, main:has(.home) > header h1,
+main:has(.home, .selector) #pause, .screen:has(.home, .selector) canvas { display: none }
+.screen:has(.home, .selector) { min-height: min(54cqw, 76svh) }
+#panel.home {
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "title hero" "actions hero" "progress progress";
+  align-items: center; justify-items: start; text-align: left;
+  padding: clamp(18px,5cqw,64px) 8cqw;
+  background: radial-gradient(ellipse at 74% 45%, #133038, #080e1b 70%);
+}
+.home h2 { grid-area: title; color: var(--signal); font: italic 1000 10cqw/1 system-ui; letter-spacing: -.06em }
+.home h2 span { display: block; margin: 8px 0 12px; color: #bed6e0; font: bold clamp(13px,1.5cqw,20px) monospace; letter-spacing: .25em }
+.commands { grid-area: actions; display: grid; justify-items: start; font-weight: 600 }
+.commands button { position: relative; text-align: left; padding-inline: 0 }
+.commands .primary { font-size: clamp(22px,3.1cqw,42px); margin-bottom: 8px }
+.commands button:focus::before { content: ""; position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%); border: .35em solid transparent; border-left: .5em solid var(--gold) }
+.commands button:not(.primary):focus { color: var(--gold) }
+.home figure { grid-area: hero; width: 100%; margin: 0; text-align: center }
+.home figure svg { display: block; width: 100%; mask-image: linear-gradient(#000 76%, transparent) }
+.home figcaption { color: var(--gold); white-space: pre-wrap; font-weight: 700; letter-spacing: .1em }
+#panel.home p { grid-area: progress; margin-top: 12px; font: clamp(13px,1.4cqw,18px)/1.5 Consolas, monospace }
+#notice { z-index: 1 }
+:where(header, #panel, dialog) button:focus:not(:focus-visible, .commands button) { outline: 2px solid var(--signal); outline-offset: 2px }
+main:has(.home, .selector) > header nav button { font-size: .85rem; min-height: 44px }
+@container (max-width: 620px) {
+  #panel.home { grid-template-areas: "title hero" "actions actions" "progress progress"; grid-template-columns: 56% 44%; padding: 18px 9cqw; gap: 8px }
+  .home h2 { font-size: 11cqw }
+  .home h2 span { font-size: 12px; letter-spacing: .1em }
+  .home figcaption { font-size: 12px; letter-spacing: 0 }
+  .commands { font-size: 16px }
+}
 [hidden] { display: none !important }

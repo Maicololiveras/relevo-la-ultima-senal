@@ -1,42 +1,64 @@
-# RELEVO: La última señal
+# RELEVO: La última señal · 0.5.2
 
-![RELEVO: La última señal](artifacts/trailer/poster.jpg)
+**Para jugar**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
 
-Un andén bajo cuarentena. Dos personas esperan un rescate y una señal conduce a un nido oculto. Elegí entre cuatro agentes, jugá solo o en cooperativo local y descubrí tres finales. Esta versión incluye **Andén infectado** y **Nido de acero**.
+## Jugar en Windows, macOS o Linux
 
-[Tráiler · 32 s · Full HD](artifacts/trailer/relevo.mp4) · [Introducción](artifacts/intro/relevo-intro.mp4) · [Controles en PC y móvil](artifacts/pruebas/controles.mp4) · [Notas de la grabación](artifacts/pruebas/resultados.md)
+Necesitás Python 3.7 o posterior y un navegador actualizado con soporte para módulos JavaScript, Canvas 2D y audio y video MP4. No necesitás Node ni paquetes adicionales para jugar.
 
-![Selección de los cuatro agentes](artifacts/poses/Selector.png)
+1. Extraé el ZIP completo en una carpeta nueva y abrí una terminal en la carpeta donde veas `index.html`.
+2. Ejecutá el comando de tu sistema y dejá la terminal abierta:
+
+   | Sistema | Cómo extraer | Servidor local |
+   |---|---|---|
+   | Windows | Clic derecho → **Extraer todo** | `py -3 -m http.server 8780 --bind 127.0.0.1` en PowerShell |
+   | macOS | Doble clic en el ZIP en Finder | `python3 -m http.server 8780 --bind 127.0.0.1` en Terminal |
+   | Linux | Clic derecho → **Extraer aquí** | `python3 -m http.server 8780 --bind 127.0.0.1` en la terminal |
+
+3. Abrí **[http://127.0.0.1:8780/](http://127.0.0.1:8780/)**. No abras `index.html` con doble clic: el navegador necesita cargar los módulos por HTTP. Para detener el servidor, pulsá Ctrl+C en la terminal.
+
+En el menú principal, usá **Iniciar juego** para empezar o continuar la campaña 2D. En **Elegir personaje**, elegí a J1, configurá a J2 por separado para jugar en cooperativo local y personalizá los atuendos. **Mapa de misiones** abre las operaciones y **Forja** permite mejorar el equipo.
+
+[Controles](#controles) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente) · [Tráiler](artifacts/trailer/estreno.mp4)
+
+![RELEVO: La última señal](artifacts/trailer/final.jpg)
+
+Un andén bajo cuarentena. Dos personas esperan un rescate y una señal conduce a un nido oculto. Elegí entre cuatro agentes, jugá solo o en cooperativo local y descubrí tres finales. La campaña incluye **10 misiones principales, 20 operaciones adicionales, 20 civiles de campaña y un Nido de acero opcional**. Maix puede enviar sus recuerdos cinco años atrás para cambiar el desenlace.
 
 ## Maix · Turno nocturno
 
 Es el cuarto agente del selector. Elegí **Maix** con el mouse, el dedo o las flechas. También podés seleccionarlo como J2. Su casco cerrado y su visor oscuro son un diseño original, no un retrato fotográfico. Usá **Casco** para alternar entre Nocturno y Antena. La ropa y el casco se guardan en el navegador.
 
-Maix corre a velocidad intermedia. Al recoger el turbo obtiene un 25 % más de velocidad durante **8 segundos** en vez de 5. La duración del escudo no cambia.
+Maix corre a velocidad intermedia. Al recoger el turbo obtiene un 25 % más de velocidad durante **8 segundos** en vez de 5. El escudo de cualquier agente devuelve los disparos enemigos mientras está activo.
 
-**Modo demonio.** Pulsá la habilidad (F por defecto, X en mando o teclado de J2, o Demonio en pantalla táctil). Durante 6 segundos, Maix lleva cuernos de energía y un aura de fuego. Las cinco armas hacen el doble de daño si disparás durante la transformación. El HUD indica el tiempo restante y luego los 12 segundos de recarga. Soltá y volvé a pulsar para activarlo de nuevo.
+**Modo demonio.** Dispará cerca de enemigos para llenar la barra personal de Maix. Al 100 %, pulsá la habilidad (F por defecto, X en mando o teclado de J2, o Demonio en pantalla táctil). Durante 6 segundos, Maix lleva cuernos de energía y un aura de fuego. Las cinco armas hacen el doble de daño si disparás durante la transformación. Al terminar, volvé a cargar la barra peleando. La habilidad no se dispara sola si mantenés la tecla pulsada.
 
-[![Maix en modo demonio](artifacts/poses/Maix-juego.png)](artifacts/pruebas/Maix.mp4)
+[Hoja de las 16 poses de Maix](artifacts/poses/Maix.png)
 
-[Ver la transformación y la recarga en partida · MP4 sin audio](artifacts/pruebas/Maix.mp4)
+## Campaña
 
-[Hoja de las 16 poses](artifacts/poses/Maix.png) · [Arsenal animado](artifacts/estacion/arsenal/Arsenal.gif) · [El Centinela](artifacts/estacion/centinela/Centinela.gif)
+| Misión | Enemigo propio | Jefe |
+|---|---|---|
+| 01 · Andén infectado | Ratón de riel blindado | Revisor Cero |
+| 02 · Ciudad en ruinas | Francotirador de escombros | Demolemuros |
+| 03 · Laboratorio Omega | Mutante probeta | Suero Omega |
+| 04 · Selva contaminada | Pantera de esporas | Flor de Furia |
+| 05 · Convoy blindado | Escolta de tren | Ariete Diesel |
+| 06 · Base submarina | Buzo abisal | Abisal |
+| 07 · Fábrica de cíborgs | Soldador industrial | Forja Siete |
+| 08 · Invasión orbital | Lancero lunar | Eclipse |
+| 09 · Colmena alienígena | Escarabajo de colmena | Madre Enjambre |
+| 10 · La última señal | Fantasma de señal | Voz del Vacío |
 
-## Ejecutar
+Cada misión suma patrullas de cuatro familias híbridas y dos minijefes. Los colosos cambian de ataque a media vida. Apuntá al corazón rojo, no a los brazos. En la misión 10, la Voz del Vacío despliega la coraza al quedar dos tercios de vida y se convierte en la Catedral de hueso al último tercio. Invoca dos élites: guardá Demonio para esa oleada. Abrí `/bestiario.html` en el servidor del juego para ver las animaciones.
 
-Desde la raíz del juego, con Node 24 y Python 3, sin instalar paquetes:
+Vencé al jefe y entrá en la salida para pasar de misión. La gravedad disminuye en órbita. Podés saltar cada presentación con Enter. Cada nueva misión empieza con tres vidas. Reiniciar vuelve al comienzo de la misión, no al principio de la campaña.
 
-```sh
-node --test
-node build.mjs
-python -m http.server 8780 --bind 127.0.0.1 --directory dist
-```
+**Continuar:** se guarda el comienzo de la misión más avanzada por dificultad, con puntos, rescates y estado de la señal. Para volver a jugar desde el inicio sin perder tu avance, alterná «Continuar» y «Desde el inicio». Los checkpoints y las frutas no se conservan al recargar. Sin almacenamiento disponible, el avance solo dura en la pestaña.
 
-Abrí http://127.0.0.1:8780/. El compilador nativo de Node elimina las anotaciones TypeScript, no comprueba tipos. Volvé a compilar después de editar. Para un VPS serví **solo el contenido de `dist/`** en un sitio estático con HTTPS, `index.html` y tipos MIME para módulos JS, WAV y MP4. No hace falta ejecutar Node ni Python en el VPS. No uses el servidor local de prueba como servidor público.
+## Controles
 
-## Jugar
-
-Elegí personaje con las flechas y confirmá con Enter. Pulsá «1 jugador» para elegir al compañero; seguí pulsando para volver a individual. El cooperativo es local: comparten vidas, créditos de la partida, poderes y objetivos. Si se separan la cámara se divide. La dificultad cambia la resistencia de los enemigos (Historia ×0,5 redondeado hacia arriba; Arcade ×1; Pesadilla ×1,5 redondeado hacia arriba).
+El cooperativo es local: comparten vidas, créditos de la partida, poderes y objetivos. Si se separan la cámara se divide. La dificultad cambia la resistencia de los enemigos (Historia ×0,5 redondeado hacia arriba; Arcade ×1; Pesadilla ×1,5 redondeado hacia arriba).
 
 | Acción | J1 | J2 | Mando estándar |
 |---|---|---|---|
@@ -47,15 +69,15 @@ Elegí personaje con las flechas y confirmá con Enter. Pulsá «1 jugador» par
 | Arma / poder | 1–5 / 6–8 | Num 7 / Num 9 | LB / RB |
 | Pausa | Esc | Esc | Start |
 
-En el selector, **▶ Tráiler** reproduce el video de presentación (32 s) con controles de pantalla completa. Al terminar vuelve al selector. Para salir antes, usá Esc o Volver al selector.
-
 **Pausa:** si cambiás de pestaña, la ventana pierde el foco o abrís Controles o Logros, la partida se detiene y suelta las teclas para proteger al personaje. El menú indica la causa. Para seguir, pulsá Esc, Start o Continuar. La partida no se reanuda sola.
 
 **Ratón (J1):** apuntá sobre el escenario y mantené el clic derecho. La mira usa la más cercana de ocho direcciones, no seguimiento automático. En pantalla dividida apuntá dentro de la mitad izquierda. El teclado sigue funcionando en paralelo.
 
-El HUD indica los rescates del andén. Las llamadas de inicio, rescate y victoria usan síntesis de voz local en español si está disponible, con preferencia por voces latinoamericanas. Silenciar también desactiva estas llamadas.
+**Volumen:** ajustá General, Música, Efectos, Voces y Tráiler de 0 a 100 %. General multiplica los otros niveles. Silenciar conserva la mezcla. Abrir el mezclador en partida pausa el combate. Los valores se guardan en este navegador.
 
-En el selector, usá la cruceta horizontal para elegir y A o Start para confirmar. Start pausa y reanuda; B permite volver desde la pausa, el resultado o un diálogo. En dúo el primer mando controla a J2 y el segundo a J1. En el HUD, ⚠ indica herida, ◆ escudo temporal, » velocidad y ◇ la defensa frontal de Muro. Si el teclado omite combinaciones probá el preset alternativo (IJKL, W y H) o un mando. Evitá asignar a J1 las teclas reservadas para J2 si van a compartir teclado. Los mandos superpuestos aparecen solo cuando el puntero principal es táctil, no por achicar la ventana de PC. En móvil, mové la palanca izquierda hasta el borde para correr o hacia abajo para agacharte. La derecha apunta y dispara. Para un segundo jugador necesitás teclado o mando.
+El HUD indica los rescates de la misión. Las llamadas de inicio, rescate y victoria usan síntesis de voz local en español si está disponible, con preferencia por voces latinoamericanas. Silenciar también desactiva estas llamadas.
+
+Start pausa y reanuda; B permite volver desde la pausa, el resultado o un diálogo. En dúo el primer mando controla a J2 y el segundo a J1. En el HUD, ⚠ indica herida, ◆ escudo temporal, » velocidad y ◇ la defensa frontal de Muro. Si el teclado omite combinaciones probá el preset alternativo (IJKL, W y H) o un mando. Evitá asignar a J1 las teclas reservadas para J2 si van a compartir teclado. Los mandos superpuestos aparecen solo cuando el puntero principal es táctil, no por achicar la ventana de PC. En móvil, mové la palanca izquierda hasta el borde para correr o hacia abajo para agacharte. La derecha apunta y dispara. Para un segundo jugador necesitás teclado o mando.
 
 Brasa usa un impulso por salto. Tiza salta más alto y prolonga el puente. Muro bloquea un tiro frontal agachado y debe recargar. El primer impacto hiere; el siguiente tras la inmunidad cuesta una vida. El vacío quita una directamente. Reaparecés en el checkpoint con salud y gracia, sin recuperar enemigos, cajas ni objetos consumidos. En solitario se recoge el puente; en dúo no se le retira al compañero. Reiniciar conserva al agente y restablece la partida.
 
@@ -63,23 +85,54 @@ Dispará a ON para desplegar el puente y encender la torreta, a OFF para inverti
 
 ### Emboscadas
 
-En ambas zonas, los enemigos pueden llegar desde el frente, por detrás y desde arriba. Cuando veas «¡Alien por atrás!», apuntá hacia atrás aunque sigas avanzando. Si aparece «¡Dron desde arriba!», apuntá en diagonal. En cooperativo los refuerzos esperan a que avance el último jugador. Cada emboscada ocurre una sola vez por zona y partida.
+En cada misión, los enemigos pueden llegar desde el frente, por detrás y desde arriba. Cuando veas «¡Alien por atrás!», apuntá hacia atrás aunque sigas avanzando. Si aparece «¡Dron desde arriba!», apuntá en diagonal. En cooperativo los refuerzos esperan a que avance el último jugador. Cada emboscada ocurre una sola vez por zona y partida.
 
 ### Rutas (spoilers)
 
-- Derrotá al cíborg y alcanzá la salida sin evacuar a ambos civiles: **Cuarentena**.
-- Saltá a la pasarela, rescatá a los dos y usá esa salida: **Rescate**.
-- Después del cíborg, saltá al portal violeta, vencé a la bestia y salí del nido: **Señal restaurada**.
+- Terminá la misión 10 sin completar el Nido ni rescatar a los 20 civiles: **Cuarentena**.
+- Rescatá a los dos civiles de cada nivel y terminá sin completar el Nido: **Rescate**.
+- Después del jefe de la misión 1 o 6, saltá al portal violeta, vencé a la bestia y salí del Nido. Al terminar la misión 10 se activa **Señal restaurada**, con prioridad sobre los otros finales.
 - En el selector o en partida: ↑ ↑ ↓ ↓ ← → ← → B A activa una frecuencia pirata.
 
-## Editar y verificar
+## Compilar desde el código fuente
+
+El [repositorio público](https://github.com/Maicololiveras/relevo-la-ultima-senal) incluye el código y las pruebas de la versión 2D, los recursos que usa el juego y el bestiario. No incluye herramientas privadas ni el prototipo 3D.
+
+Desde la raíz del código fuente, con Node 24, sin instalar paquetes:
+
+```sh
+node --test
+node build.mjs
+```
+
+Ejecutá el comando de servidor de tu sistema desde la carpeta `dist/` y abrí la misma URL local. Volvé a compilar después de editar. Node elimina las anotaciones TypeScript, pero no comprueba tipos. Para un VPS serví **solo el contenido de `dist/`** en un sitio estático con HTTPS y tipos MIME para módulos JS, WAV, MP3 y MP4. No uses el servidor local de prueba como servidor público.
 
 `src/physics.ts`: movilidad y salto. `src/weapons.ts`: daño, velocidad, duración y cadencia. `src/levels.ts`: mapas, salud y relés. `src/game.ts`: IA, ataques y objetivos. `src/fruit.ts`: poderes. `src/animation.ts`, `src/scenery.ts`, `src/render.ts`: dibujo y efectos. `src/portraits.ts`: retratos SVG. `src/wardrobe.ts`: colores y peinados. `artifacts/poses/*.png`: originales editables en píxeles, 4×4 celdas de 48 px, ancla (24,44). Orden: reposo, dos pasos, dos carreras, despegue, ascenso, caída, aterrizaje, agachado, paso bajo, disparo, contratiro, impacto, derrota, habilidad.
 
 ## Herramientas y modelo utilizado
 
-Desarrollo asistido por **GPT-6.3 Astra** (`gpt-6.3-astra`, proveedor OpenAI Codex) en Gentle Shell. Se usó para implementar y revisar código, preparar recursos y automatizar pruebas. El juego no llama a un modelo de IA durante la partida: la simulación y las decisiones de los enemigos se ejecutan localmente en TypeScript y Canvas 2D. Los retratos son SVG y las animaciones usan hojas PNG. El tráiler combina cinemáticas y capturas del motor; la demostración de controles se grabó antes de incorporar a Maix.
+Desarrollo asistido por **GPT-6.3 Astra** (`gpt-6.3-astra`, proveedor OpenAI Codex) en Gentle Shell. Se usó para implementar y revisar código, preparar recursos y automatizar pruebas. El juego no llama a un modelo de IA durante la partida: la simulación y las decisiones de los enemigos se ejecutan localmente en TypeScript y Canvas 2D. Los retratos son SVG y las animaciones usan hojas PNG. La segunda escena del prólogo incluye una toma en primera persona de 11 segundos, con la mezcla de volumen del tráiler. Con movimiento reducido se muestra la ilustración fija. El tráiler combina cinemáticas y capturas del motor.
 
-Música: Gentle Stream, chiptune 120 BPM, seed 7319, 16 compases. Efectos Web Audio; voces solo si hay una voz española local. Las cinemáticas son tomas de Blender con animación de cámara y efectos en posproducción.
+Música: diez temas de misión y cuatro temas de jefe en `artifacts/audio/`. El Nido conserva el tema de Gentle Stream, chiptune 120 BPM, seed 7319, 16 compases. Efectos y rugidos sintetizados con Web Audio; las 80 líneas tácticas usan la voz española local cuando está disponible. Las cinemáticas son tomas de Blender con animación de cámara y efectos en posproducción.
 
-Validación local: Windows, Node 24.24 y Edge/Chromium 159. Pruebas de simulación a 60 y 120 Hz de pantalla simulados; las doce combinaciones de personaje y final son de simulación. En navegador se probaron entradas sintéticas, partida hasta Cuarentena, cooperativo con cámara dividida, Konami, pausa, pérdida de foco, cambio de teclas y persistencia, vestuario y decodificación de ambos prólogos. Se verificó en Edge que una ventana de PC de 546 px no muestre controles táctiles mientras que la vista móvil del mismo ancho conserve los seis. El mando se simuló; el multitáctil se emuló mediante CDP. Sin prueba física de teclado, teléfono, joystick, Safari, voces locales ni rendimiento sostenido. No se publicó en un servidor.
+`tests/traversal.test.mjs` recorre las diez misiones con entradas simuladas, sin editar el mapa, la posición ni la salud.
+
+## El mapa y la Forja
+
+Abrí **Mapa de misiones** en el menú principal. Cada sector alcanzado habilita dos operaciones: A (accesible, rescatar a dos civiles) e I (intensa, eliminar dos élites). Volvé a la salida para completar el encargo. El mapa registra el avance de cada dificultad sin alterar tus rescates de campaña.
+
+La primera victoria en cada misión por dificultad paga 6 créditos en la campaña o en una operación intensa y 3 en una accesible. En **Forja**, cada rango de armadura, potencia o habilidad cuesta 3 créditos, hasta tres rangos. Pulso gemelo y Láser pesado cuestan 6 cada uno. Los créditos son los mismos del vestuario. Las cinco armas originales siguen siendo gratuitas. Usá el arma 1 para el pulso doble y la 3 para el láser pesado. Cada rango de armadura absorbe un impacto por misión para el equipo; la potencia suma daño por proyectil y la habilidad acelera la carga de Maix o mejora el impulso aéreo.
+
+## Recuerdos de Maix
+
+Los sectores 2, 5, 8 y 10 empiezan con recuerdos en primera persona. Hay otros cuatro ocultos: explorá los dos accesos al Nido en 2D y rescatá a los dos civiles del laboratorio y de la colmena en una misma misión principal. Las operaciones secundarias no interrumpen el combate con recuerdos.
+
+Mientras Maix recuerda, el combate se detiene. Podés saltar la escena con el botón, Enter o Escape. Los recuerdos usan el volumen del tráiler y, con movimiento reducido, muestran solo el relato.
+
+## Alcance de la versión estable
+
+La versión 0.5.2 no incluye un modo 3D jugable. Las cinemáticas y los recuerdos en primera persona forman parte de la campaña 2D. La exploración y el combate con disparos en 3D quedan para una versión futura.
+
+## Trabajo futuro · versión 2.0
+
+Multijugador en línea con partidas compartidas. No está implementado en esta versión. El cooperativo local para dos jugadores sigue disponible.

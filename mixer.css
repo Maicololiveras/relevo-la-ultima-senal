@@ -1,0 +1,11 @@
+#mixer { width: min(95vw, 28rem); font-variant-numeric: tabular-nums }
+#mixer h2 { margin: 0 0 .5em; font-size: 1.2rem }
+#mixer > div {
+  display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 3em;
+  align-items: center; gap: .6em;
+}
+#mixer > div:first-of-type { border-bottom: 1px solid #324454; margin-bottom: .5em }
+#mixer input { width: 100%; margin: 0; height: 44px; accent-color: var(--signal); cursor: pointer }
+#mixer input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px }
+#mixer output { text-align: right; color: var(--signal) }
+#mixer button { display: block; margin: .5em 0 0 auto }

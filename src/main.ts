@@ -1,3 +1,15 @@
+import { prologue as rewind, epilogue } from './rewind.ts';
+import { openForge, reward, loadout } from './forge.ts';
+import { memory, recall, rescueMemory } from './memories.ts';
+import { openMap } from './atlas.ts';
+import { available, completed, complete } from './routes.ts';
+import { operation } from './operations.ts';
+import { stories } from './stories.ts';
+import { progress, mission, load, save } from './campaign.ts';
+import { radioLine } from './radio.ts';
+import { bossNames } from './bosses.ts';
+import { briefing } from './briefing.ts';
+import { mountMixer } from './mixer.ts';
 import { create, step } from './game.ts';
 import { drawWorld, loadArt } from './render.ts';
 import { clock } from './clock.ts';
@@ -22,10 +34,12 @@ const ctx = canvas.getContext('2d')!;
 ctx.imageSmoothingEnabled = false;
 const el = (id: string) => document.getElementById(id)!;
 const panel = el('panel');
-const dialog = document.querySelector('dialog')!;
+const dialog = el('keys') as HTMLDialogElement;
 const pauseButton = el('pause') as HTMLButtonElement;
 const sound = new Sound();
-const music = new Audio('artifacts/audio/estacion.wav');
+const music = new Audio();
+let entry = progress();
+const session = new Map<string,ReturnType<typeof progress>>();
 music.loop = true;
 music.volume = .24;
 const controls = new Controls(canvas, pause);
@@ -35,7 +49,7 @@ const abilities = [
   'La más rápida · F en el aire: impulso en la dirección de movimiento.',
   'Salto alto · Los puentes que activás duran más tiempo.',
   'Paso pesado · Agachate para bloquear un disparo frontal.',
-  'Turno nocturno · F: modo demonio por 6 s · Turbo de 8 s.',
+  'Dispará cerca de enemigos. Barra llena + F: Demonio 6 s.',
 ];
 const weapons = ['Pulso', 'Abanico', 'Láser', 'Llama', 'Cohete'];
 let selected = 0;
@@ -44,7 +58,7 @@ let pirate = false;
 let noticeTicks = 0;
 const awards = new Awards();
 const pads = new Pads(() => {
-  if (mode !== 'play' && mode !== 'select') return;
+  if (mode !== 'play' && mode !== 'main' && mode !== 'select') return;
   pirate = !pirate;
   awards.record('konami');
   notify(pirate ? '★ Frecuencia pirata · Gato de rescate' : 'Señal normal');
@@ -61,7 +75,7 @@ function inputEnabled(enabled: boolean) {
   pads.active = touch.active = controls.active = enabled;
 }
 let game = create(agents[selected]);
-let mode: 'loading' | 'select' | 'play' | 'pause' | 'end' | 'cinema' = 'loading';
+let mode: 'loading' | 'main' | 'select' | 'play' | 'pause' | 'end' | 'cinema' = 'loading';
 let shake = true;
 let kick = 0;
 let camera = 0;
@@ -89,28 +103,95 @@ function overlay(title: string, caption: string) {
   return detail;
 }
 
-function selector() {
-  mode = 'select';
+const cleared = new Map<string,number[]>();
+function sideProgress() {
+  const recent=cleared.get(difficulty);
+  if (recent) return recent;
+  try { return completed(localStorage,difficulty); } catch { return []; }
+}
+function clearSide(id:number) {
+  const done=new Set(sideProgress());
+  try { complete(localStorage,difficulty,id,savedRoute().stage); } catch { /* session only */ }
+  done.add(id);
+  cleared.set(difficulty,[...done]);
+  return reward(wardrobe,difficulty+':side:'+id,id%2?3:6);
+}
+function atlas() {
+  const route=savedRoute();
+  const done=sideProgress();
+  openMap(route.stage,done,difficulty,(stage,id)=>{
+    if (id ? !available(id,route.stage) || Math.ceil(id/2)!==stage : stage!==route.stage) return;
+    entry=route;
+    game.operation=id;
+    start();
+  });
+}
+
+function paint(card: HTMLElement, name: typeof agents[number]) {
+  const {outfit, alternate} = wardrobe.appearance(name);
+  // Only original static vector paths; no input text is interpolated.
+  card.innerHTML = portrait(name, outfit, alternate);
+}
+
+function mainMenu() {
+  if (mode !== 'select') entry = savedRoute();
+  mode = 'main';
   el('watch').hidden = false;
   camera = kick = 0;
   game = create(agents[selected]);
   pauseButton.disabled = true;
   pauseButton.textContent = 'Pausa';
   el('hud').hidden = el('hint').hidden = true;
-  el('help').textContent = '← → Elegir agente · Enter Iniciar · Mando: cruceta y A';
+  el('help').textContent = '↑ ↓ Elegir · Enter Confirmar · Mando: cruceta y A';
+  const summary = overlay('RELEVO', '');
+  panel.className = 'home';
+  const subtitle = document.createElement('span');
+  subtitle.textContent = 'La última señal';
+  panel.querySelector('h2')!.append(subtitle);
+  const hero = document.createElement('figure');
+  const caption = document.createElement('figcaption');
+  paint(hero, agents[selected]);
+  caption.textContent = 'J1 · ' + agents[selected] + (second < 0 ? '' : '   J2 · ' + agents[second]);
+  hero.append(caption);
+
+  const options = document.createElement('div');
+  options.className = 'commands';
+  const route = button('', () => {
+    entry = entry.stage === 1 ? savedRoute() : progress();
+    showRoute();
+  });
+  function showRoute() {
+    summary.textContent = `Sector ${entry.stage}/10 · ${entry.saved}/20 rescates · ${sideProgress().length}/20 secundarias`;
+    route.hidden = savedRoute().stage === 1;
+    route.textContent = entry.stage === 1 ? 'Desde el inicio ›' : 'Continuar · ' + entry.stage + '/10 ›';
+  }
+  showRoute();
+  const difficultyButton = button(`Dificultad: ${difficulty} ›`, () => {
+    const list = Object.keys(modes) as (keyof typeof modes)[];
+    difficulty = list[(list.indexOf(difficulty) + 1) % list.length];
+    entry = savedRoute();
+    showRoute();
+    difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
+  });
+  const launch = button('Iniciar juego', start, 'primary');
+  options.append(launch, button('Elegir personaje', selector), button('Mapa de misiones', atlas),
+    button('Forja', () => openForge(wardrobe)), difficultyButton, route);
+  panel.append(options, hero, summary);
+  launch.focus();
+}
+
+function selector() {
+  mode = 'select';
+  const original = [selected, second];
+  el('help').textContent = '← → Elegir agente · ↑ ↓ Opciones · Enter Confirmar · Esc Volver';
   const description = overlay('Elegí tu personaje', abilities[selected]);
-  panel.classList.add('selector');
+  panel.className = 'selector';
   const wardrobePanel = document.createElement('div');
   wardrobePanel.id = 'wardrobe';
   const stats = document.createElement('div');
   stats.className = 'stats';
   const options = document.createElement('div');
   options.className = 'options';
-  const difficultyButton = button(`Dificultad: ${difficulty} ›`, () => {
-    const list = Object.keys(modes) as (keyof typeof modes)[];
-    difficulty = list[(list.indexOf(difficulty) + 1) % list.length];
-    difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
-  });
   const duo = button('', () => {
     second = second === agents.length - 1 ? -1 : second + 1;
     showPartner();
@@ -120,19 +201,17 @@ function selector() {
     duo.setAttribute('aria-pressed', String(second >= 0));
   }
   showPartner();
-  options.append(duo, difficultyButton, button('Iniciar misión  ▶', start, 'primary'));
-  function paint(card: HTMLElement, name: typeof agents[number]) {
-    const {outfit, alternate} = wardrobe.appearance(name);
-    // Only original static vector paths; no input text is interpolated.
-    card.innerHTML = portrait(name, outfit, alternate);
-    card.append(name);
-  }
+  options.append(duo, button('Volver', () => {
+    [selected, second] = original;
+    mainMenu();
+  }, 'back'), button('Confirmar', mainMenu, 'primary'));
   const row = document.createElement('div');
   row.className = 'agents';
   agents.forEach((name, i) => {
     const card = button(name, () => choose(i), 'agent');
     card.style.setProperty('--accent', ['#ffda60', '#cb98ff', '#ff9750', '#81faff'][i]);
     paint(card, name);
+    card.append(name);
     row.append(card);
   });
   function choose(i: number) {
@@ -147,7 +226,9 @@ function selector() {
       stats.append(bar);
     });
     wardrobe.mount(wardrobePanel, name, () => {
-      paint(row.querySelectorAll('button')[i], name);
+      const card = row.querySelectorAll('button')[i];
+      paint(card, name);
+      card.append(name);
     });
     Array.from(row.children).forEach((node, k) => node.setAttribute('aria-pressed', String(i === k)));
   }
@@ -160,34 +241,66 @@ function selector() {
 
 function start() {
   el('watch').hidden = true;
-  game = create(agents[selected], agents[second]);
+  game = game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
+    : mission(entry, agents[selected], agents[second], difficulty);
+  game.gear=loadout(wardrobe);
   el('touch').querySelector('button.touch-skill')!.textContent = game.hero === 'Maix' ? 'Demonio' : 'Impulso »';
-  panel.classList.remove('selector');
+  panel.className = '';
   if (game.partner) setHeroSheet(game.partner.hero, wardrobe.sheet(game.partner.hero, getHeroSheet(game.partner.hero)));
   setHeroSheet(game.hero, wardrobe.sheet(game.hero, getHeroSheet(game.hero)));
-  setDifficulty(game, difficulty);
   fruits = new FruitPowers();
   showRescues();
-  music.currentTime = 0;
+  music.src = 'artifacts/audio/' + String(game.stage).padStart(2,'0') + '.mp3';
   camera = kick = 0;
   sound.unlock();
-  if (mode === 'select') introduction();
+  if (mode === 'main' || mode === 'play' || mode === 'cinema') introduction();
   else resume();
   sound.say(game.hero);
 }
 
-function introduction() {
+function introduction(rescued?:ReturnType<typeof rescueMemory>) {
   mode = 'cinema';
   inputEnabled(false);
   pauseButton.disabled = true;
   panel.hidden = false;
   el('hud').hidden = el('hint').hidden = true;
   el('help').textContent = 'Enter · Saltar presentación';
-  if (!sound.muted) void music.play().catch(() => {});
-  prologue(panel, game.secret, () => {
+  const complete = () => {
     resume();
     if (document.hidden || !document.hasFocus()) pause('Juego en segundo plano al terminar la presentación');
-  });
+  };
+  const scene=rescued ?? memory(game.stage,game.secret?'nest':'start',!!game.operation);
+  if(scene) {
+    music.pause();
+    panel.replaceChildren();
+    recall(scene,sound.muted?0:movie.volume,()=>{
+      if(!rescued) return present();
+      if(game.ending==='Etapa superada') start();
+      else complete();
+    });
+  } else present();
+
+  function present() {
+    if (!sound.muted) void music.play().catch(() => {});
+    showIntro(complete);
+  }
+}
+
+function showIntro(complete:()=>void) {
+  if (game.operation) {
+    const side=stories[game.operation-1];
+    overlay(side.title,side.story+' '+side.objective);
+    panel.append(button('Desplegar ▶',complete,'primary'));
+    panel.querySelector('button')!.focus();
+  } else if (!game.secret && game.stage===1) {
+    panel.replaceChildren();
+    music.pause();
+    rewind(()=>{
+      if (!sound.muted) void music.play().catch(()=>{});
+      prologue(panel,false,complete);
+    },sound.muted?0:movie.volume);
+  } else if (game.secret) prologue(panel,true,complete);
+  else briefing(panel, game.stage, complete);
 }
 
 function resume() {
@@ -212,22 +325,28 @@ function pause(reason: string) {
     el('help').textContent = 'Izquierda: mover · Derecha: apuntar y disparar · Tocá Continuar para volver';
   }
   overlay('Pausa', `${reason} · ${game.hero} · ${game.scene}`);
-  panel.append(button('Continuar', resume, 'primary'), button('Reiniciar', start), button('Salir al selector', selector));
+  panel.append(button('Continuar', resume, 'primary'), button('Reiniciar', start), button('Menú principal', mainMenu));
   panel.querySelector('button')!.focus({ preventScroll: true });
 }
 
 function finish() {
   mode = 'end';
   pauseButton.disabled = true;
+  if (game.operation) {
+    const id=game.operation;
+    const won=game.ending==='Operación completada';
+    const side=stories[id-1];
+    const credits=won ? clearSide(id) : 0;
+    overlay(game.ending,won ? side.ending+(credits?' · +'+credits+' créditos':'') : side.objective);
+    panel.append(button('Mapa de misiones',()=>{mainMenu();atlas()},'primary'),button('Reintentar',start),button('Menú principal',mainMenu));
+    panel.querySelector('button')!.focus();
+    return;
+  }
   awards.record(game.ending);
-  const endings: Record<string, string> = {
-    Rescate: 'Dos sobrevivientes a bordo. La médica reconoce una tercera voz en la radio.',
-    Cuarentena: 'El andén se sella. Del otro lado todavía se escucha una llamada.',
-    'Señal restaurada': 'El nido queda en silencio. Por primera vez, la ciudad responde.',
-  };
-  overlay(game.ending, `${endings[game.ending] ?? ''} ${game.hero} · ${game.score} puntos`);
+  const credits=game.events.includes('win') ? reward(wardrobe,difficulty+':main:'+game.stage,6) : 0;
+  overlay(game.ending, `${epilogue(game.ending)} ${game.hero} · ${game.saved}/20 rescates · ${game.score} puntos`+(credits?' · +'+credits+' créditos':''));
   if (game.events.includes('win')) sound.say(game.hero, 'win');
-  panel.append(button('Reiniciar', start, 'primary'), button('Cambiar agente', selector));
+  panel.append(button('Reiniciar', start, 'primary'), button('Menú principal', mainMenu));
   panel.querySelector('button')!.focus({ preventScroll: true });
 }
 
@@ -238,39 +357,69 @@ function shiftAgent(delta: number) {
   card.focus({ preventScroll: true });
 }
 
-function menuInput() {
-  if (document.hidden || !document.hasFocus()) return;
-  const choice = pads.menu();
-  if (!choice) return;
+function moveFocus(root: ParentNode, delta: number) {
+  const controls = Array.from(root.querySelectorAll<HTMLElement>('button:enabled, input:enabled'))
+    .filter(node => node.getClientRects().length);
+  const current = controls.findIndex(node => node === document.activeElement);
+  controls[(current + delta + controls.length) % controls.length]?.focus();
+}
+
+function navigate(choice: 'left'|'right'|'up'|'down'|'accept'|'back') {
+  const focused = document.activeElement;
+  const horizontal = choice === 'left' || choice === 'right';
+  const delta = choice === 'right' || choice === 'down' ? 1 : -1;
   const open = document.querySelector<HTMLDialogElement>('dialog[open]');
   if (open) {
-    if (choice === 'back') open.close();
+    if (choice === 'back' || (choice === 'accept' && open.hasAttribute('data-memory'))) open.close();
+    else if (open.matches('.atlas')) {
+      if (choice === 'accept') open.querySelector<HTMLButtonElement>('section button')!.click();
+      else open.querySelector('.atlas-chart')!.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Arrow' + choice[0].toUpperCase() + choice.slice(1), bubbles: true
+      }));
+    } else if (choice === 'accept') {
+      if (focused instanceof HTMLButtonElement) focused.click();
+    } else if (horizontal && focused instanceof HTMLInputElement && focused.type === 'range') {
+      focused.stepUp(delta * 5);
+      focused.dispatchEvent(new Event('input'));
+    } else moveFocus(open, delta);
     return;
   }
-  if (mode === 'select' && (choice === 'left' || choice === 'right')) {
-    shiftAgent(choice === 'right' ? 1 : -1);
+  if (choice === 'back') {
+    if (mode === 'pause') resume();
+    else if (mode === 'end') mainMenu();
+    else if (mode === 'select') panel.querySelector<HTMLButtonElement>('.back')!.click();
   } else if (choice === 'accept') {
-    panel.querySelector<HTMLButtonElement>('.primary, .cinema button')?.click();
-  } else if (choice === 'back' && mode === 'pause') resume();
-  else if (choice === 'back' && mode === 'end') selector();
+    if (mode === 'select' && focused?.matches('.agent[aria-pressed=true]')) mainMenu();
+    else if (focused instanceof HTMLButtonElement) focused.click();
+    else panel.querySelector<HTMLButtonElement>('.primary, .cinema button')?.click();
+  } else if (mode === 'select' && horizontal) {
+    shiftAgent(delta);
+  } else if (mode !== 'cinema') moveFocus(document.querySelector('main')!, delta);
+}
+
+function menuInput() {
+  if (document.hidden || !document.hasFocus()) return;
+  const choice = pads.menu(mode === 'pause' && !document.querySelector('dialog[open]'));
+  if (choice) navigate(choice);
 }
 
 window.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open]') || event.repeat || event.defaultPrevented) return;
-  if (mode === 'select' && ['ArrowLeft', 'ArrowRight'].includes(event.code)) {
+  if (document.querySelector('dialog[open]') || event.defaultPrevented ||
+      mode === 'play' || mode === 'cinema' || mode === 'loading') return;
+  const arrows = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as const;
+  const choice = arrows[event.code as keyof typeof arrows];
+  if (choice || event.code === 'Escape' || event.code === 'Enter') {
     event.preventDefault();
-    shiftAgent(event.code === 'ArrowRight' ? 1 : -1);
-  } else if (mode === 'select' && event.code === 'Enter' && document.activeElement?.matches('.agent')) {
-    event.preventDefault();
-    start();
-  } else if (mode === 'pause' && event.code === 'Escape') {
-    event.stopImmediatePropagation();
-    resume();
+    if (mode === 'pause' && event.code === 'Escape') event.stopImmediatePropagation();
+    if (!event.repeat) navigate(choice ?? (event.code === 'Escape' ? 'back' : 'accept'));
   }
 }, true);
 
 const trailer = el('trailer') as HTMLDialogElement;
 const movie = trailer.querySelector('video')!;
+const mixer = el('mixer') as HTMLDialogElement;
+mountMixer(mixer,sound,music,movie);
+el('volume').onclick = () => { pause('Abriste Volumen'); mixer.showModal(); };
 el('watch').onclick = () => {
   trailer.showModal();
   movie.muted = sound.muted;
@@ -316,14 +465,21 @@ function splitOffset(x: number) {
 function showRescues(announce = false) {
   const targets = game.items.filter(item => item.kind === 'rescue');
   const saved = targets.filter(item => item.active);
-  const label = targets.length ? `Rescates ${saved.length}/${targets.length}` : '';
+  const hunt=game.operation && game.operation%2===0;
+  const label = hunt ? 'Élites '+(2-game.enemies.filter(e=>e.special && e.special>=15).length)+'/2' : targets.length ? `Rescates ${saved.length}/${targets.length}` : '';
   if (announce && saved.length && label !== el('rescues').textContent) {
     for (const item of saved) wardrobe.earn(`${game.hero}:${game.scene}:${item.x}`);
     notify(`Civil a salvo · ${label}`);
     sound.say(game.hero, 'rescue');
   }
   updateLabel('rescues', label);
-  el('rescues').hidden = !targets.length;
+  el('rescues').hidden = !targets.length && !hunt;
+}
+
+function savedRoute() {
+  const recent = session.get(difficulty);
+  if (recent) return recent;
+  try { return load(localStorage, difficulty); } catch { return progress(); }
 }
 
 const advance = clock(() => {
@@ -334,23 +490,55 @@ const advance = clock(() => {
   const [input, partner] = pads.read(touch.merge(controls.read(origin)), !!game.partner);
   if (mode !== 'play') return;
   fruits.before(game, input.power || partner.power);
+  const previousSaved=game.saved;
   step(game, input, partner);
   fruits.after(game);
   for (const e of game.events) {
     if (awards.record(e)) notify(e === 'break' ? '★ Demolición' : '★ Bajo el andén');
   }
+  const rescued=rescueMemory(game,previousSaved);
+  if (game.ending === 'Etapa superada') {
+    const credits=reward(wardrobe,difficulty+':main:'+game.stage,6);
+    entry = progress(game);
+    let persistent = true;
+    if (entry.stage >= savedRoute().stage) {
+      session.set(difficulty, entry);
+      try { save(localStorage, difficulty, entry); } catch { persistent = false; }
+    }
+    if(rescued) introduction(rescued);
+    else start();
+    sound.play(['stage']);
+    if (credits) notify('Misión cumplida · +'+credits+' créditos');
+    if (!persistent) notify('Avance guardado solo en esta sesión');
+    return;
+  }
+  if (game.events.includes('boss')) {
+    const theme = game.stage === 10 ? 'mutacion-finale' : [2,5,7].includes(game.stage) ? 'mutacion-industrial'
+      : [3,4,6,9].includes(game.stage) ? 'mutacion-alien' : 'boss';
+    music.src = 'artifacts/audio/' + theme + '.mp3';
+    if (!sound.muted) void music.play().catch(() => {});
+  }
+  if (game.events.includes('boss') || game.events.includes('mutation')) {
+    const changing=game.events.includes('mutation');
+    const call=radioLine(game.hero,game.stage,changing);
+    if (changing) sound.mutation(game.stage);
+    sound.say(game.hero,undefined,call);
+    notify(changing ? call : bossNames[game.stage-1]);
+  }
   if (scene !== game.scene) {
+    music.src = 'artifacts/audio/estacion.wav';
     setDifficulty(game, difficulty);
     showRescues();
     introduction();
   }
-  if (game.events.includes('pickup')) showRescues(true);
+  if (game.events.includes('pickup') || (game.operation && game.events.includes('boom'))) showRescues(true);
   const center = game.partner ? (game.player.x + game.partner.player.x) / 2 - 192 : game.player.x - 144;
   const target = Math.max(0, Math.min(game.width - canvas.width, center));
   camera = scene !== game.scene || Math.abs(camera - target) > 260 ? target : camera + (target - camera) * .13;
   sound.play(game.events);
   kick = game.events.some(e => e === 'hit' || e === 'boom') ? 5 : Math.max(0, kick - 1);
   if (game.ending) finish();
+  else if(rescued) introduction(rescued);
 });
 
 function frame(now: number) {
@@ -399,7 +587,7 @@ function updateHud() {
 function statusLine(actor: NonNullable<typeof game.partner>) {
   const p = actor.player;
   const demon = actor.hero !== 'Maix' ? '' : p.demon > 0 ? ` 🔥 ${Math.ceil(p.demon / 60)}s`
-    : p.demonCooldown > 0 ? ` ↻ ${Math.ceil(p.demonCooldown / 60)}s` : ' Demonio ✓';
+    : p.demonMeter < 100 ? ` Demonio ${p.demonMeter}%` : ' Demonio ✓';
   const guard = actor.hero === 'Muro' ? (p.guardCooldown ? ` ◇${Math.ceil(p.guardCooldown / 60)}s` : ' ◇✓') : '';
   return weapons[actor.weapon] + (p.wounded ? ' ⚠' : '') + (p.shield ? ' ◆' : '') + (p.speed ? ' »' : '') + guard + demon;
 }
@@ -410,6 +598,6 @@ function updateLabel(id: string, text: string) {
 }
 
 loadArt().then(() => {
-  selector();
+  mainMenu();
   requestAnimationFrame(frame);
 }).catch(() => overlay('No se cargó el arte', 'Comprobá los archivos y recargá la página.'));

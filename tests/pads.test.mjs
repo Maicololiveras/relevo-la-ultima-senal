@@ -80,12 +80,24 @@ test('inactive menu reads one edge per press from connected standard controllers
   const {pads,devices} = setup(t);
   pads.active = false;
   devices.push(null,{...pad(1,[0]),connected:false},{...pad(2,[9]),mapping:''},pad(3,[]));
-  for (const [button,action] of [[14,'left'],[15,'right'],[0,'accept'],[1,'back'],[9,'accept']]) {
+  for (const [button,action] of [[12,'up'],[13,'down'],[14,'left'],[15,'right'],[0,'accept'],[1,'back'],[9,'accept']]) {
     devices[4] = pad(4,[button]);
     assert.equal(pads.menu(),action);
     assert.equal(pads.menu(),undefined);
     devices[4] = pad(4,[]);
     assert.equal(pads.menu(),undefined);
+  }
+});
+
+test('in pause Start resumes regardless of focus and A confirms the focused item', t => {
+  const {pads,devices} = setup(t);
+  pads.active = false;
+  for (const [button,action] of [[13,'down'],[9,'back'],[0,'accept']]) {
+    devices[0] = pad(0,[button]);
+    assert.equal(pads.menu(true),action);
+    assert.equal(pads.menu(true),undefined);
+    devices[0] = pad(0,[]);
+    assert.equal(pads.menu(true),undefined);
   }
 });
 

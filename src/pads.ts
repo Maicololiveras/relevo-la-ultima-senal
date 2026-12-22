@@ -72,12 +72,15 @@ export class Pads {
     });
   }
 
-  menu(): 'left'|'right'|'accept'|'back'|undefined {
+  menu(paused = false): 'up'|'down'|'left'|'right'|'accept'|'back'|undefined {
     if (this.active) return;
     for (const {edge} of this.poll()) {
+      if (edge(12)) return 'up';
+      if (edge(13)) return 'down';
       if (edge(14)) return 'left';
       if (edge(15)) return 'right';
-      if (edge(0) || edge(9)) return 'accept';
+      if (edge(9)) return paused ? 'back' : 'accept';
+      if (edge(0)) return 'accept';
       if (edge(1)) return 'back';
     }
   }

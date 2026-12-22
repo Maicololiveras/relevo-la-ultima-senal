@@ -1,0 +1,56 @@
+#panel.cinema.briefing { padding: 0; overflow: hidden }
+.br-scene {
+  position: absolute; inset: 0; color: var(--light);
+  background: radial-gradient(ellipse at 70% 44%, var(--sky) 10%, #070918 83%);
+}
+.br-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor }
+.br-scene::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, #040817f5, #040817ab 34%, transparent 63%),
+    linear-gradient(transparent 57%, #040817f5), repeating-linear-gradient(#02061714 0 1px, transparent 1px 4px);
+}
+.br-title {
+  position: absolute; z-index: 1; left: 6%; top: 43%; transform: translateY(-50%);
+  width: 45%; text-align: left; text-shadow: 0 2px 12px #050615;
+}
+.br-title span {
+  display: inline-block; border-left: .35em solid; padding-left: .7em;
+  font: 700 clamp(11px,1.45cqw,22px)/1.35 monospace; letter-spacing: .15em;
+}
+.br-title h2 {
+  margin: .24em 0 0; color: white; font: 900 5.5cqw/1 system-ui;
+  letter-spacing: -.045em; text-wrap: balance;
+}
+#panel.briefing p {
+  z-index: 1; bottom: 7%; left: 5%; right: 5%; margin: auto; max-width: 54ch;
+  padding: .4em .75em; background: #030819de; border-bottom: 2px solid var(--light);
+  font: 600 clamp(14px,2cqw,30px)/1.35 system-ui;
+}
+.br-scene button { z-index: 1; padding-inline: 1em; background: #030819db; border: 1px solid var(--light) }
+
+@container (max-width: 520px) {
+  #panel.cinema.briefing { position: relative; min-height: 265px }
+  .br-scene svg { inset: 0 auto auto -11%; width: 116%; height: 82% }
+  .br-title { left: 4%; top: 40%; width: 49% }
+  .br-title h2 { font-size: max(18px,5.9cqw) }
+  #panel.briefing p { bottom: 3%; left: 2%; right: 2% }
+  .br-scene button { top: 2%; padding-inline: .65em }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .br-scene svg { animation: br-approach 7.2s ease-out both; transform-origin: 70% 43% }
+  .br-pulse, .br-spin { transform-box: fill-box; transform-origin: center }
+  .br-pulse { animation: br-beat 1.5s ease-in-out infinite alternate }
+  .br-float { animation: br-drift 2.6s ease-in-out infinite alternate }
+  .br-rush { animation: br-speed .45s linear infinite }
+  .br-glow { animation: br-signal 1.3s ease-in-out infinite alternate }
+  .br-scan { animation: br-sweep 2s ease-in-out infinite alternate }
+  .br-spin { animation: br-turn 14s linear infinite }
+}
+@keyframes br-approach { to { transform: scale(1.09) } }
+@keyframes br-beat { from { transform: scale(.78); opacity: .65 } to { transform: scale(1.12) } }
+@keyframes br-drift { from { transform: translateY(12px) } to { transform: translateY(-19px) } }
+@keyframes br-speed { to { stroke-dashoffset: 280 } }
+@keyframes br-signal { to { filter: drop-shadow(0 0 12px currentColor); stroke: white } }
+@keyframes br-sweep { from { transform: translateY(-95px) } to { transform: translateY(122px) } }
+@keyframes br-turn { to { transform: rotate(360deg) } }
