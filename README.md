@@ -1,6 +1,6 @@
-# RELEVO: La última señal · desarrollo 2D
+# RELEVO: La última señal · 0.5.2
 
-La descarga pública sigue en **0.5.2**. Las novedades de controles, puestos, calabozos, equipo y voces descritas abajo corresponden a la compilación local, no al ZIP publicado.
+El ZIP de 0.5.2 se reemplazó el 22 de diciembre de 2026. Si lo descargaste antes, bajalo de nuevo para tener los puestos de control, los subniveles, El Sol Hueco, la Forja por piezas, las monedas y las voces grabadas.
 
 **Para jugar**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
 
@@ -56,7 +56,7 @@ Cada misión suma patrullas de cuatro familias híbridas y dos minijefes. Los co
 
 Vencé al jefe y entrá en la salida para pasar de misión. La gravedad disminuye en órbita. Podés saltar cada presentación con Enter. Cada nueva misión empieza con tres vidas. Reiniciar vuelve al comienzo de la misión, no al principio de la campaña.
 
-**Continuar:** cada dificultad conserva el último puesto de campaña y puestos separados para operaciones e interiores. Para recuperar un interior, entrá al sector y abrí Pausa. Se reconstruye el puesto con el progreso guardado, no el instante exacto de salida ni los proyectiles. Las frutas activas se reinician. «Desde el inicio» permite repetir sin borrar el sector más avanzado. Las escenas vistas o saltadas no vuelven a iniciarse automáticamente, incluso si cambiás la dificultad. El tráiler sigue disponible. Sin almacenamiento disponible, el avance solo dura en la pestaña.
+**Continuar:** cada dificultad conserva el último puesto de campaña y puestos separados para operaciones e interiores. Para recuperar un interior, entrá al sector y abrí Pausa. Se reconstruye el puesto con el progreso guardado, no el instante exacto de salida ni los proyectiles. Las frutas activas se reinician. «Desde el inicio» permite repetir sin borrar el sector más avanzado. Al alcanzar ese sector retomás tu campaña guardada, salvo que en la repetición hayas rescatado más civiles o restaurado la señal: en ese caso la reemplaza. Las escenas vistas o saltadas no vuelven a iniciarse automáticamente, incluso si cambiás la dificultad. El tráiler sigue disponible. Sin almacenamiento disponible, el avance solo dura en la pestaña.
 
 ## Controles
 
