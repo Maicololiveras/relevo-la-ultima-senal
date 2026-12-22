@@ -43,12 +43,20 @@ export function mission(state:Progress,hero:Hero,partner:Hero|undefined,mode:Mod
 }
 
 // A replay that catches up returns to the saved campaign, unless it rescued more
-// civilians or restored the signal without giving up either.
-export function rejoin(run:Progress,saved:Progress):{entry:Progress,replay:boolean,store:boolean} {
+// civilians or restored the signal without giving up either. `held` is what the
+// player would resume: the post inside that sector, if any.
+export function rejoin(run:Progress,saved:Progress,held=saved):{entry:Progress,replay:boolean,store:boolean} {
   if(run.stage<saved.stage) return {entry:run,replay:true,store:false}
-  const better=run.saved>=saved.saved && run.signal>=saved.signal && (run.saved>saved.saved || run.signal>saved.signal)
+  const better=run.saved>=held.saved && run.signal>=held.signal && (run.saved>held.saved || run.signal>held.signal)
   if(run.stage>saved.stage || better) return {entry:run,replay:false,store:true}
   return {entry:saved,replay:false,store:false}
+}
+
+// This tab's copy covers a disk that refused the write or can no longer be read;
+// otherwise the disk wins, since another tab may have written it.
+export function newest(copy:{entry:Progress,persistent:boolean}|undefined,disk:Progress):Progress {
+  if(!copy || copy.entry.stage<disk.stage) return disk
+  return copy.entry.stage>disk.stage || !copy.persistent ? copy.entry : disk
 }
 
 const key=(mode:Mode)=>`relevo.campaign.${mode}`

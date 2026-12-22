@@ -55,18 +55,22 @@ function valid(s:Snapshot,mode:Mode,id:number,interior:number,base?:Game) {
 }
 
 export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'removeItem'>|undefined) {
-  // Only what the disk could not take. Null masks a stale record if removeItem was denied.
-  const session=new Map<string,Snapshot|null>()
+  // Last known copies: used when the disk refused the write or stops being readable.
+  // Null masks a stale record if removeItem was denied.
+  const session=new Map<string,{snapshot:Snapshot,persistent:boolean}|null>()
   function read(mode:Mode,id:number,interior:number) {
     const slot=key(mode,id,interior)
-    if(session.has(slot)) {
-      const s=session.get(slot)
-      return s ? {snapshot:s,persistent:false} : undefined
+    const copy=session.get(slot)
+    if(copy===null) return
+    if(copy && !copy.persistent) return copy
+    let raw:string|null
+    try { raw=storage?.getItem(slot) ?? null } catch {
+      return copy && {snapshot:copy.snapshot,persistent:false}
     }
     try {
-      const s:Snapshot=JSON.parse(storage?.getItem(slot) ?? 'null')
+      const s:Snapshot=JSON.parse(raw ?? 'null')
       if(valid(s,mode,id,interior)) return {snapshot:s,persistent:true}
-    } catch { /* Unavailable storage or malformed JSON. */ }
+    } catch { /* Malformed JSON. */ }
   }
   function save(g:Game,mode:Mode,entry:Progress,interior=0):boolean {
     const {stage,operation:id,checkpoint,hero,score,saved,signal,lives}=g
@@ -91,11 +95,12 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
       dispatched:total-(g.reinforcements.length-requeued.length)}
     if(!valid(s,mode,id,interior,base)) return false
     const slot=key(mode,id,interior)
-    session.set(slot,s)
+    let persistent=false
     if(storage) try {
       storage.setItem(slot,JSON.stringify(s))
-      session.delete(slot)
+      persistent=true
     } catch { /* Session only. */ }
+    session.set(slot,{snapshot:s,persistent})
     return true
   }
   function restore(g:Game,mode:Mode,entry:Progress,interior=0):boolean {
@@ -139,8 +144,8 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     try { saveCampaign(storage,mode,entry) } catch(error) {
       if(!outOfSpace(error)) return false
       // The post may be what fills the quota: trade it for the sector, or put it back.
-      // Its own space was just freed, so restoring it cannot exceed the quota.
-      const slot=key(mode,0,0)
+      // Another tab could take the freed space, so this tab keeps a copy as well.
+      const slot=key(mode,0,0), held=read(mode,0,0)?.snapshot
       let post:string|null=null
       try {
         post=storage.getItem(slot)
@@ -148,16 +153,20 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
         storage.removeItem(slot)
         saveCampaign(storage,mode,entry)
       } catch {
-        try { if(post!==null) storage.setItem(slot,post) } catch { /* Session only. */ }
+        try { if(post!==null) storage.setItem(slot,post) } catch {
+          if(held) session.set(slot,{snapshot:held,persistent:false})
+        }
         return false
       }
     }
     clear(mode,0)
     return true
   }
-  function canResume(mode:Mode,entry:Progress):boolean {
+  // Progress at the post that continues this exact campaign entry, if there is one.
+  function resumable(mode:Mode,entry:Progress):Progress|undefined {
     const s=read(mode,0,0)?.snapshot
-    return !!s && same(s.entry,entry)
+    return s && same(s.entry,entry) ? {stage:s.stage,score:s.score,saved:s.saved,signal:s.signal} : undefined
   }
-  return {save,restore,clear,advance,latest,canResume,isPersistent}
+  const canResume=(mode:Mode,entry:Progress)=>!!resumable(mode,entry)
+  return {save,restore,clear,advance,latest,resumable,canResume,isPersistent}
 }

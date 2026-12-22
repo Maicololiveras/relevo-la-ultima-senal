@@ -10,7 +10,7 @@ import { giantMission, giantName } from './giant.ts';
 import { createCompletion } from './completion.ts';
 import { createSeen } from './seen.ts';
 import { createCheckpoints } from './checkpoints.ts';
-import { progress, mission, load, rejoin } from './campaign.ts';
+import { progress, mission, load, newest, rejoin } from './campaign.ts';
 import { radioLine } from './radio.ts';
 import { bossNames } from './bosses.ts';
 import { briefing } from './briefing.ts';
@@ -63,7 +63,7 @@ const pauseButton = el('pause') as HTMLButtonElement;
 const sound = new Sound();
 const music = new Audio();
 let entry = progress();
-const session = new Map<string,ReturnType<typeof progress>>();
+const session = new Map<string,{entry:ReturnType<typeof progress>, persistent:boolean}>();
 music.loop = true;
 music.volume = .24;
 const controls = new Controls(canvas, pause);
@@ -591,11 +591,9 @@ function showRescues(announce = false) {
 }
 
 function savedRoute() {
-  // Session entries exist only while the disk refuses them; another tab may be ahead.
-  const recent = session.get(difficulty);
   let disk = progress();
   try { disk = load(localStorage, difficulty); } catch { /* Session only. */ }
-  return recent && recent.stage >= disk.stage ? recent : disk;
+  return newest(session.get(difficulty), disk);
 }
 
 function postNumber() {
@@ -640,13 +638,13 @@ const advance = clock(() => {
   if (game.ending === 'Etapa superada') {
     completion.record(difficulty,'main',game.stage);
     const credits=reward(wardrobe,difficulty+':main:'+game.stage,6);
-    const next = rejoin(progress(game), savedRoute());
+    const saved = savedRoute();
+    const next = rejoin(progress(game), saved, posts.resumable(difficulty, saved));
     ({ entry, replay } = next);
     let persistent = true;
     if (next.store) {
-      session.set(difficulty, entry);
       persistent = posts.advance(difficulty, entry);
-      if (persistent) session.delete(difficulty);
+      session.set(difficulty, { entry, persistent });
     }
     if(rescued) introduction(rescued);
     else start(!replay);

@@ -246,3 +246,22 @@ test('advancing under quota pressure keeps either the new sector or the old post
   assert.equal(saves.advance(mode,next),false)
   assert.deepEqual([...disk.data],before)
 })
+
+test('a post stays resumable in this tab after reads fail or a rollback is refused',()=>{
+  const next={stage:2,score:500,saved:1,signal:false}
+  const setup=()=>{
+    const disk=storage(), saves=createCheckpoints(disk), g=start()
+    touch(g,g.items.find(i=>i.kind==='rescue')); touch(g,posts(g)[0])
+    assert.ok(saves.save(g,mode,entry))
+    return {disk,saves}
+  }
+  const a=setup()
+  a.disk.getItem=()=>{throw Error('denied')}
+  assert.equal(a.saves.isPersistent(mode,0),false)
+  assert.deepEqual(a.saves.resumable(mode,entry),{stage:1,score:250,saved:1,signal:false})
+  const b=setup()
+  b.disk.setItem=()=>{throw new DOMException('full','QuotaExceededError')}
+  assert.equal(b.saves.advance(mode,next),false)
+  assert.equal(b.saves.isPersistent(mode,0),false)
+  assert.ok(b.saves.restore(start(),mode,entry))
+})

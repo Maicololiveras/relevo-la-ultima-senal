@@ -52,4 +52,18 @@ test('a replay rejoins the saved campaign and replaces it only with a better run
   assert.deepEqual(rejoin(run({saved:2,signal:true}),saved),{entry:saved,replay:false,store:false})
   assert.deepEqual(rejoin(run({saved:6}),saved),{entry:run({saved:6}),replay:false,store:true})
   assert.deepEqual(rejoin(run({signal:true}),saved),{entry:run({signal:true}),replay:false,store:true})
+  // A post inside the sector already holds six rescues: five must not replace it.
+  const held={...saved,saved:6}
+  assert.deepEqual(rejoin(run({saved:5}),saved,held),{entry:saved,replay:false,store:false})
+  assert.equal(rejoin(run({saved:7}),saved,held).store,true)
+})
+
+test('the tab copy covers refused writes and lost reads, never a disk that is ahead',async()=>{
+  const {newest}=await import('../src/campaign.ts')
+  const at=(stage,score=0)=>({stage,score,saved:0,signal:false})
+  assert.deepEqual(newest(undefined,at(3)),at(3))
+  assert.deepEqual(newest({entry:at(4),persistent:true},at(1)),at(4))
+  assert.deepEqual(newest({entry:at(4),persistent:true},at(6)),at(6))
+  assert.deepEqual(newest({entry:at(4),persistent:true},at(4,9)),at(4,9))
+  assert.deepEqual(newest({entry:at(4),persistent:false},at(4,9)),at(4))
 })
