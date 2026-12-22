@@ -10,7 +10,7 @@ import { giantMission, giantName } from './giant.ts';
 import { createCompletion } from './completion.ts';
 import { createSeen } from './seen.ts';
 import { createCheckpoints } from './checkpoints.ts';
-import { progress, mission, load, save, rejoin } from './campaign.ts';
+import { progress, mission, load, rejoin } from './campaign.ts';
 import { radioLine } from './radio.ts';
 import { bossNames } from './bosses.ts';
 import { briefing } from './briefing.ts';
@@ -645,12 +645,8 @@ const advance = clock(() => {
     let persistent = true;
     if (next.store) {
       session.set(difficulty, entry);
-      try {
-        save(localStorage, difficulty, entry);
-        session.delete(difficulty);
-        // The old post is the last recovery point until the new sector is on disk.
-        posts.clear(difficulty,0);
-      } catch { persistent = false; }
+      persistent = posts.advance(difficulty, entry);
+      if (persistent) session.delete(difficulty);
     }
     if(rescued) introduction(rescued);
     else start(!replay);

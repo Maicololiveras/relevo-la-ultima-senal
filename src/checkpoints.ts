@@ -1,4 +1,4 @@
-import {mission, type Progress} from './campaign.ts'
+import {mission, save as saveCampaign, type Progress} from './campaign.ts'
 import type {modes} from './difficulty.ts'
 import type {Game, Hero} from './game.ts'
 import {stageNames, type Item} from './levels.ts'
@@ -130,9 +130,29 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     const {stage,checkpoint,hero,partner}=s
     return partner ? {stage,checkpoint,hero,partner} : {stage,checkpoint,hero}
   }
+  // Store the next sector, then drop the finished one's post. Returns whether it reached the disk.
+  function advance(mode:Mode,entry:Progress):boolean {
+    if(!storage) return false
+    try { saveCampaign(storage,mode,entry) } catch {
+      // The post itself may be what fills the quota: trade it for the sector, or put it back.
+      const slot=key(mode,0,0)
+      let post:string|null=null
+      try {
+        post=storage.getItem(slot)
+        if(post===null) return false
+        storage.removeItem(slot)
+        saveCampaign(storage,mode,entry)
+      } catch {
+        try { if(post!==null) storage.setItem(slot,post) } catch { /* Session only. */ }
+        return false
+      }
+    }
+    clear(mode,0)
+    return true
+  }
   function canResume(mode:Mode,entry:Progress):boolean {
     const s=read(mode,0,0)?.snapshot
     return !!s && same(s.entry,entry)
   }
-  return {save,restore,clear,latest,canResume,isPersistent}
+  return {save,restore,clear,advance,latest,canResume,isPersistent}
 }

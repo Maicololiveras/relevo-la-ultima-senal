@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mission, progress} from '../src/campaign.ts'
+import {load, mission, progress} from '../src/campaign.ts'
 import {createCheckpoints} from '../src/checkpoints.ts'
 import {step, objectiveMet} from '../src/game.ts'
 import {operation} from '../src/operations.ts'
@@ -185,10 +185,18 @@ test('ambush survivors return after reload, slain ones do not, across repeated s
   const next=start(); assert.ok(createCheckpoints(disk).restore(next,mode,entry))
   assert.equal(next.reinforcements.length,total-1)
   assert.equal(next.reinforcements[0].enemy.kind,alive.kind)
-  // Saving again before or after the survivor re-enters must not lose or duplicate it.
-  touch(next,posts(next)[4]); assert.ok(createCheckpoints(disk).save(next,mode,entry))
-  const again=start(); assert.ok(createCheckpoints(disk).restore(again,mode,entry))
-  assert.equal(again.reinforcements.length,total-1)
+  // Saving again while it is queued, back in combat, or slain must neither lose nor duplicate it.
+  const reload=(g,k)=>{
+    touch(g,posts(g)[k]); assert.ok(createCheckpoints(disk).save(g,mode,entry))
+    const fresh=start(); assert.ok(createCheckpoints(disk).restore(fresh,mode,entry))
+    return fresh
+  }
+  const waves=g=>g.reinforcements.map(r=>r.enemy.wave)
+  assert.deepEqual(waves(reload(next,4)),waves(next))
+  const survivor=dispatch(next); assert.equal(survivor.wave,alive.wave)
+  assert.deepEqual(waves(reload(next,5)),[alive.wave,...waves(next)])
+  survivor.hp=0; next.enemies=[]
+  assert.deepEqual(waves(reload(next,6)),waves(next))
 })
 
 test('snapshots written before ambush tracking still load',()=>{
@@ -211,4 +219,23 @@ test('continuing is offered only for the exact campaign entry',()=>{
   const saves=createCheckpoints(storage()), g=start(); touch(g,posts(g)[0]); saves.save(g,mode,entry)
   assert.equal(saves.canResume(mode,entry),true)
   assert.equal(saves.canResume(mode,{...entry,score:100}),false)
+})
+
+test('advancing under quota pressure keeps either the new sector or the old post',()=>{
+  const next={stage:2,score:500,saved:1,signal:false}
+  for(const room of ['plenty','post','none']) {
+    const disk=storage(), saves=createCheckpoints(disk), g=start()
+    touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
+    const [[slot,raw]]=disk.data, write=disk.setItem
+    disk.setItem=(key,value)=>{
+      if(key!==slot && (room==='none' || (room==='post' && disk.data.has(slot)))) throw Error('quota')
+      write(key,value)
+    }
+    assert.equal(saves.advance(mode,next),room!=='none',room)
+    const reload=createCheckpoints(disk)
+    assert.deepEqual(load(disk,mode),room==='none'?entry:next)
+    assert.equal(disk.getItem(slot),room==='none'?raw:null)
+    assert.equal(reload.canResume(mode,entry),room==='none')
+  }
+  assert.equal(createCheckpoints(undefined).advance(mode,next),false)
 })
