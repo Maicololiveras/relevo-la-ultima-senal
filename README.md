@@ -1,12 +1,16 @@
 # RELEVO: La última señal · 0.5.2
 
+## [▶ Jugar ahora en el navegador](https://maicololiveras.github.io/relevo-la-ultima-senal/)
+
+Sin descargas ni instalación. La partida se guarda en ese navegador; la que tengas en `127.0.0.1` con el ZIP no se traslada.
+
 El ZIP de 0.5.2 se reemplazó el 22 de diciembre de 2026. Si lo descargaste antes, bajalo de nuevo para tener los puestos de control, los subniveles, El Sol Hueco, la Forja por piezas, las monedas y las voces grabadas.
 
-> **Este código va más adelante que el ZIP.** Ya tiene la apertura y los finales actuados, las cavernas dentro de los niveles, enemigos al azar y las dificultades nuevas. Para probarlo antes de la próxima versión, compilalo con Node 24 (`node build.mjs`) y serví la carpeta `dist`.
+> **La versión web va más adelante que el ZIP.** Ya tiene la apertura y los finales actuados, las cavernas dentro de los niveles, enemigos al azar y las dificultades nuevas. Se actualiza sola con cada cambio de `main` que pasa las pruebas.
 
-**Para jugar**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
+**Para jugar sin conexión**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
 
-## Jugar en Windows, macOS o Linux
+## Usar el ZIP en Windows, macOS o Linux
 
 Necesitás Python 3.7 o posterior y un navegador actualizado con soporte para módulos JavaScript, Canvas 2D y audio y video MP4. No necesitás Node ni paquetes adicionales para jugar.
 
