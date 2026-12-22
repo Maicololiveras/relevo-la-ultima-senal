@@ -26,8 +26,13 @@ export function setHeroSheet(name: Game['hero'], sheet: HTMLCanvasElement) {
 export async function loadArt() {
   await Promise.all((Object.keys(sheets) as (keyof typeof sheets)[]).map(async name => {
     const img = new Image()
-    img.src = `./artifacts/${sheets[name]}.png`
-    await img.decode()
+    for (let tries = 1; ; tries++) {
+      img.src = `./artifacts/${sheets[name]}.png` + (tries > 1 ? '?' + tries : '')
+      try { await img.decode(); break } catch (error) {
+        if (tries === 4) throw error
+        await new Promise(done => setTimeout(done, 200 * tries))
+      }
+    }
     images.set(name, img)
   }))
 }
@@ -198,10 +203,22 @@ export function hero(c: Canvas, g: Game) {
     c.fillStyle = '#ffdfff'
     c.fillRect(-9, -9, 2, 7 + t % 5)
   }
-  if (p.roll) {
+  // Firing opens the ball so the aim stays readable.
+  const spinning = p.spin > 0 && !p.shoot
+  if (p.roll || spinning) {
     // Fold the crouched pose into a spinning silhouette around the low hitbox.
-    c.translate(0,-7)
-    c.rotate((16-p.roll)*Math.PI/8)
+    c.translate(0,p.roll?-7:-13)
+    if (spinning) {
+      c.strokeStyle='#82ffbf'
+      c.lineWidth=1.5
+      for (const side of [0,Math.PI]) {
+        const from=(24-p.spin)*Math.PI/5+side
+        c.globalAlpha=p.spin/30
+        c.beginPath(); c.arc(0,0,12,from-1.7,from); c.stroke()
+      }
+      c.globalAlpha=1
+    }
+    c.rotate(p.roll?(16-p.roll)*Math.PI/8:(24-p.spin)*Math.PI/6)
     c.beginPath()
     c.arc(0,0,8,0,Math.PI*2)
     c.fillStyle='#13243a'

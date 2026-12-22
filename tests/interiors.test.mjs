@@ -31,9 +31,12 @@ test('two independent interiors per sector, distinct from campaign and operation
   assert.equal(encounters.size,20)
 })
 
+const GEAR={Arcade:[2,1,2],Pesadilla:[5,3,4]}
 for(const [mode,hero] of [['Historia','Muro'],['Arcade','Maix'],['Pesadilla','Brasa']]) {
   for(const id of ids) test(`${mode}: interior ${id} from spawn to extraction`,()=>{
     const g=interior(id,hero,undefined,mode)
+    // Caverns ask for a trip to the Forge: this blind runner never dodges.
+    if(mode!=='Historia') g.gear={armor:GEAR[mode][0],power:GEAR[mode][1],skill:0,weapon:0,kit:{ranks:Array(7).fill(GEAR[mode][2]),colors:[],mobility:0,protection:GEAR[mode][2]}}
     const floors=g.solids.filter(s=>s.y===180 && s.kind==='solid')
     let jumping=0
     for(let frame=0;frame<3600 && !g.ending;frame++) {

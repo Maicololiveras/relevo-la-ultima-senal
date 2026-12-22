@@ -23,7 +23,10 @@ test('each operation has its own short route and patrol, scaled once for the cho
     patrols.add(g.enemies.map(e=>e.special??e.kind).join(','))
     for(const mode of ['Historia','Pesadilla']) {
       const scaled=operation(id,'Tiza','Muro',mode)
-      assert.deepEqual(scaled.enemies.map(e=>e.hp),g.enemies.map(e=>Math.ceil(e.hp*modes[mode])))
+      // Each mode adds its own swarm after the shared patrol.
+      const shared=Math.min(...[scaled,g].map(o=>o.enemies.findLastIndex((e,i)=>e.kind==='zombie' && i>8 && o.enemies[i-1].kind==='zombie')))
+      assert.ok(shared>8)
+      assert.deepEqual(scaled.enemies.slice(0,shared).map(e=>e.hp),g.enemies.slice(0,shared).map(e=>Math.ceil(e.hp*modes[mode])))
     }
   }
   assert.equal(layouts.size,20)

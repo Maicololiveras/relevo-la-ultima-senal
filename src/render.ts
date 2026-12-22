@@ -1,3 +1,4 @@
+import { drawCave } from './caves.ts'
 import { drawBoss } from './bosses.ts'
 import { biome, biomeFloor } from './biomes.ts'
 import { landmarks } from './landmarks.ts'
@@ -114,6 +115,9 @@ function damageNumbers(ctx: Canvas, g: Game, camera: number) {
   }
 }
 
+// Which caverns were already cleared in this difficulty.
+export const caveBook = { done: new Set<number>() }
+
 export function drawWorld(ctx: Canvas, g: Game, cameraX: number) {
   const camera = Math.round(cameraX)
   ctx.save()
@@ -143,6 +147,7 @@ export function drawWorld(ctx: Canvas, g: Game, cameraX: number) {
       ctx.fillRect(s.x + i, s.y + s.h - y, 1, 2)
     }
   }
+  for (const cave of g.caves) if (cave.x > camera - 40 && cave.x < camera + 424) drawCave(ctx, cave, g.tick, caveBook.done.has(cave.id))
   relayWiring(ctx, g)
   for (const {x,y,w} of g.acid) {
     ctx.fillStyle = '#346619'

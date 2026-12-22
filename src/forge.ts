@@ -1,7 +1,7 @@
 import { pieces, equipped, rank, tint, customize, owns } from './wardrobe.ts';
 import { colors, drawPiece, drawSuit } from './equipmentArt.ts';
 import { runSpeed } from './physics.ts';
-import { boosted, shieldTicks } from './kit.ts';
+import { boosted, lightRank, perks, plates, shieldTicks } from './kit.ts';
 import { shotDamage, guns } from './weapons.ts';
 import { getHeroSheet } from './animation.ts';
 import type { Hero } from './game.ts';
@@ -120,7 +120,7 @@ function mountBench(dialog:HTMLDialogElement,w:Wardrobe,hero:Hero,refresh:(msg?:
     palette.append(swatch);
   });
   function stats(id:string,r:number) {
-    if(id.startsWith('clothing'))return boosted(runSpeed[hero],r)*60;
+    if(id.startsWith('clothing'))return boosted(runSpeed[hero],r+lightRank(Number(equipped(w,'armor').at(-1))))*60;
     if(id.startsWith('armor'))return shieldTicks(r)/60;
     return shotDamage(Number(id.at(-1)),w.loadout.power,r);
   }
@@ -143,6 +143,7 @@ function mountBench(dialog:HTMLDialogElement,w:Wardrobe,hero:Hero,refresh:(msg?:
       details.append(line);
     };
     details.replaceChildren();
+    if(perks[id])row('Ventaja propia',perks[id]);
     row(unit,format(stats(id,r)));
     if(active!==id)row('Al equipar',format(stats(active,rank(w,active)))+' → '+format(stats(id,r)));
     if(r<4)row('Próximo rango · +'+5*(r+1)+' %',format(stats(id,r))+' → '+format(stats(id,r+1)));
@@ -150,8 +151,10 @@ function mountBench(dialog:HTMLDialogElement,w:Wardrobe,hero:Hero,refresh:(msg?:
       const i=Number(id.at(-1));
       row('Proyectiles por disparo',String(i===5?2:i===1?5:1));
       row('Disparos/s',format(60/guns[i===5?0:i===6?2:i].delay));
-      row('Potencia general incluida','+'+w.loadout.power);
-    } else if(slot==='armor')row('Golpes absorbidos por misión',String(w.loadout.armor));
+      row('Potencia general incluida','+'+20*w.loadout.power+' %');
+      const shots=i===5?2:i===1?5:1;
+      row('Daño por segundo',format(stats(id,r)*shots*60/guns[i===5?0:i===6?2:i].delay));
+    } else if(slot==='armor')row('Golpes absorbidos por misión',String(w.loadout.armor+plates(Number(id.at(-1)))));
     trade.textContent=active===id?'En uso':owned?'Equipar':'Comprar · '+price+' ◈';
     trade.disabled=active===id || !owned && w.credits<price;
     upgrade.textContent=r===4?'Máximo · 20 %':'Mejorar · 1 ◈';

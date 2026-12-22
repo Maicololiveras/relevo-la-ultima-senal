@@ -21,7 +21,7 @@ test('each mission adds four hybrid families and two elite encounters on clear g
 
 test('hybrid kills leave short-lived bone debris at the point of impact',()=>{
   const g=mission(progress(),'Brasa',undefined,'Arcade')
-  const e=g.enemies.find(e=>e.special===11)
+  const e=g.enemies.find(e=>e.special===11); e.hp=2
   assert.ok(e)
   g.shots.push({x:e.x,y:e.y-10,vx:1,vy:0,weapon:2,hostile:false,life:1})
   step(g,{weapon:-1})
@@ -34,7 +34,7 @@ test('laser range cannot bypass the final summons',()=>{
   const g=mission({...progress(),stage:10},'Brasa',undefined,'Arcade')
   const boss=g.enemies.find(e=>e.kind==='beast'||e.kind==='cyborg')
   g.player.x=boss.x-300; g.enemies=[boss]; g.reinforcements=[]
-  for(let i=0;i<500 && boss.hp>30;i++) step(g,{weapon:2,fire:true,rightAim:true,leftAim:false,upAim:false,downAim:false,left:false,right:false})
+  for(let i=0;i<900 && boss.hp>30;i++) step(g,{weapon:2,fire:true,rightAim:true,leftAim:false,upAim:false,downAim:false,left:false,right:false})
   assert.ok(boss.hp<=30)
   step(g,{weapon:-1});step(g,{weapon:-1})
   assert.deepEqual(g.enemies.filter(e=>e.special>=15).map(e=>e.special),[15,16])

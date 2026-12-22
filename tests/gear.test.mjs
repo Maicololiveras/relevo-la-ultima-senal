@@ -26,7 +26,7 @@ test('armor is spent across the team, after shield reflection, not on invulnerab
   g.enemies=[target]
   hit(g,p,2)
   for(let n=0;n<4;n++) step(g,idle)
-  assert.equal(target.hp,3)
+  assert.equal(target.hp,4)
   hit(g,p)
   assert.deepEqual([p.wounded,p.invuln,g.events],[false,90,['shield']])
   hit(g,p)
@@ -49,13 +49,13 @@ test('twin pulse fires two parallel rounds with one cooldown and meter charge',(
 })
 
 test('power adds per rank and heavy laser doubles only gun 2 base damage',()=>{
-  for(const [weapon,gun,damage] of [[0,0,4],[2,0,4],[1,2,6],[2,2,9]]) {
+  for(const [weapon,gun,damage] of [[0,0,1.6],[2,0,1.6],[1,2,3.2],[2,2,6.4]]) {
     const g=mission(), target=enemy('turret',50)
     target.hp=20
     g.enemies=[target]
     g.gear.power=3; g.gear.weapon=weapon
     step(g,{...fire,weapon:gun})
-    assert.equal(target.hp,20-damage)
+    assert.ok(Math.abs(target.hp-(20-damage))<1e-9)
   }
 })
 

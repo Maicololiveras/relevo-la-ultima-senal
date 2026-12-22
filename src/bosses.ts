@@ -5,7 +5,7 @@ import { drawColossus } from './colossus.ts'
 import { height } from './physics.ts'
 import { hurt } from './weapons.ts'
 
-type Boss = Enemy & { maxHp?:number, phase?:number }
+type Boss = Enemy & { maxHp?:number, phase?:number, volleys?:number }
 type Round = [tick:number, speed:number, height:number, rise?:number|'aim']
 // Sprites are mirrored from the centre out. # outline, + armour, * light, ! core.
 const roster: {name:string, shell:string, light:string, sprite:string[], warning:number,
@@ -116,12 +116,14 @@ export function bossTick(g:Game,e:Boss,actors:Actor[]):void {
     if(!e.charge) { e.charge=boss.warning; return }
     if(--e.charge) return
     e.attack=duration
+    e.volleys=(e.volleys??0)+1
   } else if(!--e.attack) {
     e.cooldown=48
     return
   }
   e.x+=e.ax*boss.rush
-  const rounds=e.phase===3?giant:e.phase===2?transformed[g.stage-1]:boss.rounds
+  const surprise=g.mode==='Pesadilla' && e.volleys!%2===0
+  const rounds=e.phase===3?giant:e.phase===2 || surprise?transformed[g.stage-1]:boss.rounds
   for(const [tick,speed,h,rise=0] of rounds) {
     if(tick!==duration-e.attack) continue
     const vy=rise==='aim'?speed*e.ay:-rise

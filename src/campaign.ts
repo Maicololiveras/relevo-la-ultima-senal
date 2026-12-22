@@ -2,7 +2,7 @@ import { create, type Game, type Hero } from './game.ts'
 import { campaignLevel, enemy, stageNames } from './levels.ts'
 import { modes, setDifficulty } from './difficulty.ts'
 
-import {addHorde,clearGround} from './hordes.ts'
+import {addHorde,clearGround,swarm} from './hordes.ts'
 
 type Mode = keyof typeof modes
 export type Progress = {stage:number,score:number,saved:number,signal:boolean}
@@ -38,6 +38,7 @@ export function mission(state:Progress,hero:Hero,partner:Hero|undefined,mode:Mod
   }
   const interval={Historia:180,Arcade:112,Pesadilla:72}
   addHorde(game,stage===1?940:320,boss.home-320,interval[mode])
+  swarm(game,stage===1?980:420,boss.home-320,{Historia:900,Arcade:270,Pesadilla:118},mode)
   setDifficulty(game,mode)
   return game
 }

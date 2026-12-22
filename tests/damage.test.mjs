@@ -28,9 +28,9 @@ test('fast piercing hit shows actual loss once per target, including overkill',(
   const g=arena(), a=enemy('turret',78), b=enemy('turret',110)
   b.hp=1; g.enemies=[a,b]; g.shots=[{...laser}]
   step(g,idle)
-  assert.deepEqual([a.hp,b.hp,g.enemies.length,g.score],[3,0,1,100])
+  assert.deepEqual([a.hp,b.hp,g.enemies.length,g.score],[4,0,1,100])
   const hits=labels(g)
-  assert.deepEqual(hits.map(h=>[h.label,h.x]),[['-3',78],['-1',110]])
+  assert.deepEqual(hits.map(h=>[h.label,h.x]),[['-2',78],['-1',110]])
   for(let i=0;i<10;i++) step(g,idle)
   assert.ok(labels(g)[0].y<hits[0].y)
   for(let i=0;i<50;i++) step(g,idle)
@@ -48,11 +48,11 @@ test('a thin wall stops the laser and a high shot misses without feedback',()=>{
 
 test('simultaneous boosted twin rounds have separate labels',()=>{
   const g=arena(), target=enemy('turret',50)
-  g.stage=1; g.gear.weapon=1; g.gear.power=1; g.enemies=[target]
+  g.stage=1; g.gear.weapon=1; g.gear.power=1; g.enemies=[target]; target.hp=6
   step(g,{...idle,fire:true})
-  assert.equal(target.hp,2)
+  assert.equal(target.hp,3.6)
   const hits=labels(g)
-  assert.deepEqual(hits.map(h=>h.label),['-2','-2'])
+  assert.deepEqual(hits.map(h=>h.label),['-1.2','-1.2'])
   assert.ok(Math.abs(hits[0].y-hits[1].y)>=12)
 })
 

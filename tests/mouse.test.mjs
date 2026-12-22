@@ -64,7 +64,7 @@ test('spread stays centered on an off-axis click and hits the pointed target', (
     assert.ok(Math.abs(Math.atan2(vy,vx)-angle-(i-2)*.16)<1e-10);
   });
   for (let i=0; i<21; i++) step(g, idle);
-  assert.equal(g.enemies[0].hp,4);
+  assert.equal(g.enemies[0].hp,4.3);
 });
 
 test('right click tracks the cursor and moving player until release outside', () => {

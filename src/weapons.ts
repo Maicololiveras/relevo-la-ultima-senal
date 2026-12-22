@@ -2,18 +2,19 @@ import type { Actor, Game, Hero } from './game.ts'
 import { relay, type Enemy } from './levels.ts'
 import { height, spawn } from './physics.ts'
 
-export type Shot = {x:number,y:number,vx:number,vy:number,weapon:number,hostile:boolean,hero?:Hero,demon?:boolean,bonus?:number,life?:number,hits?:Enemy[]}
-import { boosted, shieldTicks, variant } from './kit.ts'
+export type Shot = {x:number,y:number,vx:number,vy:number,weapon:number,hostile:boolean,hero?:Hero,demon?:boolean,bonus?:number,life?:number,fall?:number,hits?:Enemy[]}
+import { boosted, respawnBonus, shieldTicks, variant } from './kit.ts'
 export const guns = [
   {speed:7,delay:9,life:45,damage:1},
-  {speed:6,delay:22,life:32,damage:1},
-  {speed:22,delay:19,life:17,damage:3},
-  {speed:4,delay:3,life:14,damage:2},
-  {speed:3.6,delay:34,life:78,damage:6}
+  {speed:6,delay:22,life:32,damage:.7},
+  {speed:22,delay:19,life:17,damage:2},
+  {speed:4,delay:3,life:14,damage:.6},
+  {speed:3.6,delay:34,life:78,damage:4}
 ]
 export function shotDamage(id:number,power:number,rank:number) {
   const base=id===5 ? guns[0].damage : id===6 ? guns[2].damage*2 : guns[id].damage
-  return boosted(base,rank)+power
+  // Proportional, so fast weapons do not gain more than slow ones: +20 % of the base per general rank.
+  return boosted(base,rank+power*4)
 }
 export function fire(g:Game,a:Actor) {
   const p=a.player, gun=guns[a.weapon]
@@ -42,7 +43,7 @@ export function die(g:Game,a:Actor) {
   g.events.push('death')
   if(--g.lives===0) { g.ending='Game Over'; return }
   a.player=spawn(g.checkpoint)
-  a.player.invuln=90
+  a.player.invuln=90+respawnBonus(g.gear.kit)
   if(!g.partner && g.bridge) relay(g,false)
 }
 export function hurt(g:Game,a:Actor,shot?:Shot) {
@@ -78,6 +79,7 @@ function hitRelay(g:Game,b:Shot,radius:number) {
   }
 }
 function advance(g:Game,b:Shot,actors:Actor[]) {
+  if(b.fall) b.vy+=b.fall
   // Start inside the shooter and sample the entire segment, including the muzzle.
   const steps=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy)))
   for(let n=0;n<steps;n++) {

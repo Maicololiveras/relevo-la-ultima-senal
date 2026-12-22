@@ -60,7 +60,7 @@ test('only Maix transforms airborne, independently as player two',()=>{
   }
 })
 
-for(const [weapon,base] of [1,5,3,2,6].entries()) {
+for(const [weapon,base] of [1,3.5,2,.6,4].entries()) {
   test(`weapon ${weapon}: Maix doubles damage only for shots fired in demon form`,()=>{
     for(const active of [false,true]) {
       const g=arena('Maix','Maix')
@@ -68,7 +68,7 @@ for(const [weapon,base] of [1,5,3,2,6].entries()) {
       g.enemies.push(target)
       step(g,active?idle:skill,{...idle,skill:active,weapon,fire:true})
       for(let i=0;i<4;i++) step(g,idle,idle)
-      assert.equal(30-target.hp,active?2*base:base)
+      assert.ok(Math.abs(30-target.hp-(active?2*base:base))<1e-9)
     }
   })
 }

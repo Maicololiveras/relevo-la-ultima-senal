@@ -1,6 +1,7 @@
 import {create,type Game,type Hero} from './game.ts'
 import {crate,enemy,item,platform,reinforcements} from './levels.ts'
 import {modes,setDifficulty} from './difficulty.ts'
+import {swarm} from './hordes.ts'
 
 type Mode=keyof typeof modes
 type Room='stairs'|'lift'|'bunker'|'nest'|'vault'|'gallery'|'barricade'|'shaft'
@@ -109,6 +110,8 @@ export function interior(id:number,hero:Hero,partner:Hero|undefined,mode:Mode,rn
   const kinds=['zombie','alien','soldier'] as const
   const ambush=(at:number)=>({...rear,at,enemy:enemy(kinds[Math.floor(rng()*kinds.length)],0)})
   g.reinforcements=[ambush(240),rear,ambush(x-680),sky]
+  // Leave the guardian's arena clear, and more room where low gravity slows every landing.
+  swarm(g,220,x-40,{Historia:300,Arcade:128,Pesadilla:78},mode,true)
   setDifficulty(g,mode)
   return g
 }

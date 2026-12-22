@@ -2,7 +2,7 @@ import {create, type Game, type Hero} from './game.ts'
 import {crate, enemy, item, platform, reinforcements} from './levels.ts'
 import {modes, setDifficulty} from './difficulty.ts'
 
-import {addHorde} from './hordes.ts'
+import {addHorde,swarm} from './hordes.ts'
 
 // First and second encounter, then catwalk heights. Each row pairs rescue and assault routes.
 const routes=[
@@ -51,6 +51,7 @@ export function operation(id:number,hero:Hero,partner:Hero|undefined,mode:keyof 
     if(mode==='Pesadilla') g.reinforcements.push(sky)
     g.reinforcements.sort((a,b)=>a.at-b.at)
   }
+  swarm(g,300,g.width-120,{Historia:640,Arcade:210,Pesadilla:88},mode)
   setDifficulty(g,mode)
   return g
 }

@@ -32,7 +32,7 @@ for(let rank=1;rank<=4;rank++) {
 }
 
 test('special weapons use their own rank, not the base gun, plus general power',()=>{
-  for(const [weapon,mod,ranks,shots,damage] of [[0,1,[4,0,0,0,0,2,0],2,1.1+2],[2,2,[0,0,4,0,0,0,1],1,6.3+2]]) {
+  for(const [weapon,mod,ranks,shots,damage] of [[0,1,[4,0,0,0,0,2,0],2,1.5],[2,2,[0,0,4,0,0,0,1],1,5.8]]) {
     const g=geared(0)
     Object.assign(g.gear,{weapon:mod,power:2}); g.gear.kit.ranks=ranks
     g.weapon=weapon

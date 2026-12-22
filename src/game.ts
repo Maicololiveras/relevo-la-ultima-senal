@@ -1,6 +1,10 @@
 import { bossNames, bossTick } from './bosses.ts'
 import { roster } from './foes.ts'
+import { firstSkirmisher } from './skirmish.ts'
 import { relay, level, type Enemy } from './levels.ts'
+import { caveAt } from './caves.ts'
+import { pace, rules, type Mode } from './difficulty.ts'
+import { powerBonus } from './kit.ts'
 import { height, move, spawn } from './physics.ts'
 import { die, fire, hurt, projectiles, type Shot } from './weapons.ts'
 
@@ -16,10 +20,11 @@ export type Actor = ReturnType<typeof actor>
 export function create(hero:Hero, secondHero?:Hero) {
   return {...level(),...actor(hero,36),partner:secondHero?actor(secondHero,56):undefined,
     gear:{armor:0,power:0,skill:0,weapon:0} as {armor:number,power:number,skill:number,weapon:number,kit?:import('./kit.ts').Kit},
+    caves:[] as import('./caves.ts').Cave[],
     acid:[] as {x:number,y:number,w:number}[],
     damageNumbers:[] as {x:number,y:number,tick:number,amount:number,player:boolean}[],
     bursts:[] as {x:number,y:number,tick:number,kind:'bone'|'metal'|'mutation'}[],
-    interior:0,operation:0,stage:0,saved:0,signal:false,bossActive:false,tick:0,ending:'',score:0,lives:3,checkpoint:36,bridge:0,shots:[] as Shot[],events:[] as string[],hint:''}
+    mode:'Arcade' as Mode,interior:0,operation:0,stage:0,saved:0,signal:false,bossActive:false,tick:0,ending:'',score:0,lives:3,checkpoint:36,bridge:0,shots:[] as Shot[],events:[] as string[],hint:''}
 }
 export type Game = ReturnType<typeof create>
 
@@ -27,12 +32,23 @@ export function objectiveMet(g:Game,id:number):boolean {
   return id%2===1 ? g.saved>=2 : !g.enemies.some(e=>e.special && e.special>=15 && e.special<=17)
 }
 
+function touches(a:Actor,o:{x:number,y:number}) {
+  return Math.abs(a.player.x-o.x)<=19 && Math.abs(a.player.y-10-o.y)<=18
+}
+
+// Every rescue counts before anyone leaves, whichever player reaches the exit.
+function rescue(g:Game,actors:Actor[]) {
+  for(const o of g.items) {
+    if(o.kind!=='rescue' || o.active || !actors.some(a=>touches(a,o))) continue
+    g.saved++; o.active=true; g.events.push('pickup'); g.score+=250
+  }
+}
+
 function interact(g:Game,a:Actor) {
   const p=a.player, previousRelay=p.relayContact
   p.relayContact=''
   for(const o of g.items) {
-    if(o.active && (o.kind==='checkpoint' || o.kind==='rescue')) continue
-    if(Math.abs(p.x-o.x)>19 || Math.abs(p.y-10-o.y)>18) continue
+    if(o.kind==='rescue' || (o.active && o.kind==='checkpoint') || !touches(a,o)) continue
     if(o.kind==='secret' || o.kind==='exit') {
       const boss=g.enemies.find(e=>e.kind==='beast' || e.kind==='cyborg')
       if(boss) { g.hint=g.stage && !g.secret ? 'Derrota a '+bossNames[g.stage-1] : boss.kind==='beast'?'Derrota a la bestia':'Derrota al cíborg'; return }
@@ -42,11 +58,13 @@ function interact(g:Game,a:Actor) {
         p.relayContact=o.kind
         if(previousRelay!==o.kind) relay(g,o.kind==='on',a.hero)
         break
-      case 'checkpoint': o.active=true; g.checkpoint=o.x; break
+      case 'checkpoint': o.active=true; g.checkpoint=Math.max(g.checkpoint,o.x); break
       case 'secret':
+        // Let this tick's rescue be paid before the sector is replaced.
+        if(g.events.includes('pickup')) break
         Object.assign(g,level(true))
         if(g.stage) g.scene='★ · Nido de acero'
-        g.checkpoint=36; g.shots=[]; g.bursts=[]; g.damageNumbers=[]; g.bridge=0
+        g.checkpoint=36; g.shots=[]; g.bursts=[]; g.damageNumbers=[]; g.caves=[]; g.bridge=0
         g.player={...spawn(36),wounded:g.player.wounded}
         if(g.partner) g.partner.player={...spawn(56),wounded:g.partner.player.wounded}
         g.events.push('secret'); return
@@ -65,15 +83,15 @@ function interact(g:Game,a:Actor) {
         g.ending=g.secret?'Señal restaurada':g.items.some(i=>i.kind==='rescue' && !i.active)?'Cuarentena':'Rescate'
         g.events.push('win'); return
       }
-      case 'rescue': g.saved++; o.active=true; g.events.push('pickup'); g.score+=250; break
       default:
         if(!o.active) break
         if(o.kind==='life') g.lives++
-        else p[o.kind]=o.kind==='speed' && a.hero==='Maix'?480:300
+        else p[o.kind]=(o.kind==='speed' && a.hero==='Maix'?480:300)+powerBonus(g.gear.kit)
         o.active=false; g.score+=50; g.events.push('pickup')
     }
   }
-  if(g.secret) g.hint=g.enemies.some(e=>e.kind==='beast')?'Nido secreto · vence a la bestia':'Señal libre · busca la salida'
+  if(caveAt(g.caves,p)) g.hint='↓ Agachate para entrar a la caverna'
+  else if(g.secret) g.hint=g.enemies.some(e=>e.kind==='beast')?'Nido secreto · vence a la bestia':'Señal libre · busca la salida'
   else if(g.stage && g.items.some(o=>o.kind==='secret' && Math.abs(o.x-p.x)<115)) g.hint='↑ Portal al Nido · saltá para entrar'
   else if(g.stage && g.items.some(o=>o.kind==='rescue' && !o.active && Math.abs(o.x-p.x)<100)) g.hint='↑ Saltá a la pasarela para rescatar'
   else if(g.operation || (g.stage && (g.stage!==1 || p.x>910))) return
@@ -109,15 +127,19 @@ function attack(g:Game,e:Enemy) {
   e.cooldown=e.attack+60
   if(e.kind==='beast' || e.kind==='alien' || e.kind==='zombie') return
   const speed=e.kind==='sentinel'?12:e.kind==='drone'?2:3
-  for(const offset of e.kind==='cyborg'?[-0.25,0,0.25]:[0]) {
+  const nightmare=g.mode==='Pesadilla'
+  const fan=e.kind==='cyborg'?[-0.25,0,0.25]:nightmare && e.kind==='drone'?[-0.12,0.12]:[0]
+  // A slower second round punishes standing still, not reacting late.
+  const speeds=nightmare && (e.kind==='soldier' || e.kind==='turret')?[speed,speed*.7]:[speed]
+  for(const offset of fan) for(const v of speeds) {
     const a=Math.atan2(e.ay,e.ax)+offset
-    g.shots.push({x:e.x,y:e.y-12,vx:speed*Math.cos(a),vy:speed*Math.sin(a),
+    g.shots.push({x:e.x,y:e.y-12,vx:v*Math.cos(a),vy:v*Math.sin(a),
       weapon:e.kind==='sentinel'?2:0,hostile:true,life:120})
   }
 }
 function enemyTick(g:Game,e:Enemy,actors:Actor[]) {
   const k=e.kind
-  if(k==='drone' && e.y<79) { e.y+=2; return }
+  if(k==='drone' && !e.special && e.y<79) { e.y+=2; return }
   if(k==='turret' && !g.bridge) { e.charge=e.attack=0; return }
   if(g.stage && !g.secret && (k==='cyborg'||k==='beast')) {
     const damaged=e.hp<((e as Enemy & {maxHp?:number}).maxHp??e.hp)
@@ -133,8 +155,9 @@ function enemyTick(g:Game,e:Enemy,actors:Actor[]) {
     const distance=Math.hypot(x,y)
     if(distance<d) { target=a; dx=x; dy=y; d=distance }
   }
-  if(d>224) { e.charge=e.attack=0; return }
-  if(!e.attack && !(k==='sentinel' && e.charge>0 && e.charge<=12)) {
+  if(d>(e.special && e.special>=firstSkirmisher?330:224)) { e.charge=e.attack=0; return }
+  const locked=(k==='sentinel' && e.charge>0 && e.charge<=12) || (e.special===20 && e.charge>0 && e.charge<=14)
+  if(!e.attack && !locked) {
     e.ax=dx/(d||1); e.ay=dy/(d||1)
   }
   if(e.special) roster[e.special-1].tick(g,e,target,d)
@@ -198,7 +221,10 @@ export function step(g:Game,input:Input,secondInput:Input=idle) {
     } else if(i.fire) fire(g,a)
   }
   for(const s of g.solids) if(s.kind==='moving') s.x+=platformDx
-  for(const e of g.enemies) enemyTick(g,e,actors)
+  const volley=g.shots.length
+  for(const e of g.enemies) { enemyTick(g,e,actors); pace(g,e) }
+  const {shot}=rules[g.mode]
+  if(shot!==1) for(const s of g.shots.slice(volley)) if(s.hostile && s.weapon!==2) { s.vx*=shot; s.vy*=shot }
   const targets=g.enemies
   projectiles(g,actors)
   if(g.stage) {
@@ -210,6 +236,7 @@ export function step(g:Game,input:Input,secondInput:Input=idle) {
       g.bursts.push({x:e.x,y:e.y-12,tick:g.tick,kind:boss?'mutation':organic?'bone':'metal'})
     }
   }
+  if(!g.ending) rescue(g,actors)
   for(const a of actors) {
     if(g.ending || g.events.includes('secret')) break
     interact(g,a)
