@@ -77,14 +77,35 @@ function style(data: Uint8ClampedArray, hero: Hero, outfit: number, alternate: b
 }
 
 export const rankCost = 3, weaponCost = 6, maxRank = 3;
+type Slot = 'weapon' | 'clothing' | 'armor';
+type Action = 'buy' | 'upgrade' | 'equip' | 'color';
+type Piece = { id: string, slot: Slot, name: string, price: number };
+const guns = ['Pulso', 'Abanico', 'Láser', 'Llama', 'Cohete', 'Pulso gemelo', 'Láser pesado'];
+const special = ['weapon0', 'weapon5', 'weapon6']; // Legacy Forge loadout indices.
+export const pieces: Piece[] = [
+  ...guns.map((name, i) => ({ id: `weapon${i}`, slot: 'weapon' as const, name, price: i < 5 ? 0 : weaponCost })),
+  ...clothes.map((name, i) => ({ id: `clothing${i}`, slot: 'clothing' as const, name, price: i === 2 ? 1 : 0 })),
+  { id: 'armor0', slot: 'armor', name: 'Ligera', price: 0 },
+  { id: 'armor1', slot: 'armor', name: 'Blindada', price: 3 },
+  { id: 'armor2', slot: 'armor', name: 'Titán', price: 6 },
+];
+const pieceMaxRank = 4;
+function validColor(color: unknown): color is number {
+  return typeof color === 'number' && Number.isInteger(color) && color >= 0 && color <= 5;
+}
+
 const stats = ['armor', 'power', 'skill'] as const;
 type Stat = typeof stats[number];
 
 export class Wardrobe {
   private missions = new Map<string, number>();
+  private coins = 0;
   private ranks = { armor: 0, power: 0, skill: 0 };
   private weapons = new Set<number>();
-  private weapon = 0;
+  private selected = { weapon: 'weapon0', clothing: 'clothing0', armor: 'armor0' };
+  private purchases = new Set<string>();
+  private pieceRanks = new Map<string, number>();
+  private colors = new Map<string, number>();
   private rescues = new Set<string>();
   private owned = new Set<Hero>();
   private looks = {
@@ -102,6 +123,7 @@ export class Wardrobe {
       for (const [id, amount] of Object.entries(saved.missions ?? {})) {
         if (typeof amount === 'number') this.recordMission(id, amount);
       }
+      if (this.canEarn(saved.coins)) this.coins = saved.coins;
       for (const hero of heroes) {
         if (this.credits && Array.isArray(saved.owned) && saved.owned.includes(hero)) this.owned.add(hero);
         const look = saved.looks?.[hero];
@@ -117,24 +139,48 @@ export class Wardrobe {
       for (const id of [1, 2]) {
         if (Array.isArray(saved.weapons) && saved.weapons.includes(id) && this.credits >= weaponCost) this.weapons.add(id);
       }
-      if (this.weapons.has(saved.weapon)) this.weapon = saved.weapon;
+      if (this.weapons.has(saved.weapon)) this.selected.weapon = special[saved.weapon];
+      for (const { id, slot, price } of pieces) {
+        if (slot !== 'weapon' && price && Array.isArray(saved.purchases) && saved.purchases.includes(id)
+          && this.credits >= price) this.purchases.add(id);
+        if (!this.owns(id)) continue;
+        if (saved.selected?.[slot] === id) this.selected[slot] = id;
+        const level = saved.pieceRanks?.[id];
+        if (Number.isInteger(level) && level > 0 && level <= pieceMaxRank && this.credits >= level) {
+          this.pieceRanks.set(id, level);
+        }
+        const color = saved.colors?.[id];
+        if (validColor(color)) this.colors.set(id, color);
+      }
     } catch { /* Storage may be unavailable or corrupt. */ }
   }
 
   private get earnings() {
-    let total = this.rescues.size;
+    let total = this.rescues.size + this.coins;
     for (const amount of this.missions.values()) total += amount;
     return total;
   }
 
   get credits() {
     const { armor, power, skill } = this.ranks;
-    return this.earnings - this.owned.size - (armor + power + skill) * rankCost - this.weapons.size * weaponCost;
+    let balance = this.earnings - this.owned.size - (armor + power + skill) * rankCost - this.weapons.size * weaponCost;
+    for (const { id, price } of pieces) if (this.purchases.has(id)) balance -= price;
+    for (const level of this.pieceRanks.values()) balance -= level;
+    return balance;
+  }
+
+  private canEarn(amount: number) {
+    return Number.isSafeInteger(amount) && amount > 0 && Number.isSafeInteger(this.earnings + amount);
+  }
+
+  collectCoins(amount: number) {
+    if (!this.canEarn(amount)) return;
+    this.coins += amount;
+    this.save();
   }
 
   private recordMission(id: string, amount: number) {
-    if (typeof id !== 'string' || !id.trim() || this.missions.has(id) || !Number.isSafeInteger(amount)
-      || amount <= 0 || !Number.isSafeInteger(this.earnings + amount)) return false;
+    if (typeof id !== 'string' || !id.trim() || this.missions.has(id) || !this.canEarn(amount)) return false;
     this.missions.set(id, amount);
     return true;
   }
@@ -145,7 +191,42 @@ export class Wardrobe {
     return amount;
   }
 
-  get loadout() { return { ...this.ranks, weapon: this.weapon }; }
+  get loadout() { return { ...this.ranks, weapon: Math.max(0, special.indexOf(this.selected.weapon)) }; }
+
+  equipped(slot: Slot) { return this.selected[slot]; }
+  rank(id: string) { return this.pieceRanks.get(id) ?? 0; }
+  tint(id: string) { return this.colors.get(id) ?? 0; }
+
+  owns(id: string) {
+    const piece = pieces.find(p => p.id === id);
+    if (!piece) return false;
+    if (!piece.price) return true;
+    if (piece.slot === 'weapon') return this.ownsWeapon(special.indexOf(id));
+    return this.purchases.has(id) || (id === 'clothing2' && this.owned.size > 0);
+  }
+
+  private purchase(piece: Piece) {
+    if (this.owns(piece.id) || this.credits < piece.price) return false;
+    if (piece.slot === 'weapon') this.weapons.add(special.indexOf(piece.id));
+    else this.purchases.add(piece.id);
+    return true;
+  }
+
+  customize(id: string, action: Action, color?: number) {
+    const piece = pieces.find(p => p.id === id);
+    if (!piece) return false;
+    if (action === 'buy') {
+      if (!this.purchase(piece)) return false;
+    } else if (!this.owns(id)) return false;
+    else if (action === 'equip') this.selected[piece.slot] = id;
+    else if (action === 'upgrade') {
+      if (this.rank(id) >= pieceMaxRank || this.credits < 1) return false;
+      this.pieceRanks.set(id, this.rank(id) + 1);
+    } else if (action === 'color' && validColor(color)) this.colors.set(id, color);
+    else return false;
+    this.save();
+    return true;
+  }
 
   upgrade(stat: Stat) {
     if (!stats.includes(stat) || this.ranks[stat] >= maxRank || this.credits < rankCost) return;
@@ -156,13 +237,10 @@ export class Wardrobe {
   ownsWeapon(id: number) { return id === 0 || this.weapons.has(id); }
 
   selectWeapon(id: number) {
-    if (id === this.weapon) return;
-    if (!this.ownsWeapon(id)) {
-      if ((id !== 1 && id !== 2) || this.credits < weaponCost) return;
-      this.weapons.add(id);
-    }
-    this.weapon = id;
-    this.save();
+    if (!Number.isInteger(id) || !special[id] || this.selected.weapon === special[id]) return;
+    const piece = pieces.find(p => p.id === special[id])!;
+    if (!this.ownsWeapon(id) && !this.purchase(piece)) return;
+    this.customize(piece.id, 'equip');
   }
 
   appearance(hero: Hero) { return { ...this.looks[hero] }; }
@@ -170,15 +248,17 @@ export class Wardrobe {
   private save() {
     try {
       localStorage.setItem(key, JSON.stringify({
-        rescues: [...this.rescues], owned: [...this.owned], looks: this.looks,
-        missions: Object.fromEntries(this.missions), ranks: this.ranks, weapons: [...this.weapons], weapon: this.weapon,
+        rescues: [...this.rescues], coins: this.coins, owned: [...this.owned], looks: this.looks,
+        missions: Object.fromEntries(this.missions), ranks: this.ranks, weapons: [...this.weapons], weapon: this.loadout.weapon,
+        selected: this.selected, purchases: [...this.purchases],
+        pieceRanks: Object.fromEntries(this.pieceRanks), colors: Object.fromEntries(this.colors),
       }));
     } catch { /* Keep playing with session-only changes. */ }
     this.refresh?.();
   }
 
   earn(id: string) {
-    if (!id || this.rescues.has(id)) return;
+    if (!id || this.rescues.has(id) || !this.canEarn(1)) return;
     this.rescues.add(id);
     this.save();
   }
@@ -239,4 +319,13 @@ export class Wardrobe {
     this.cache.set(hero, { original, canvas });
     return canvas;
   }
+}
+
+export function equipped(w: Wardrobe, slot: Slot) { return w.equipped(slot); }
+export function rank(w: Wardrobe, id: string) { return w.rank(id); }
+export function owns(w: Wardrobe, id: string) { return w.owns(id); }
+function pieceTint(w: Wardrobe, id: string) { return w.tint(id); }
+export { pieceTint as tint };
+export function customize(w: Wardrobe, id: string, action: Action, color?: number) {
+  return w.customize(id, action, color);
 }
