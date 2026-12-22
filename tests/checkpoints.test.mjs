@@ -289,3 +289,31 @@ test('a weaker replay leaves the saved post intact; a stronger one replaces it',
     assert.equal(fresh.saved,replaces?4:3)
   }
 })
+
+test('winning retires the post without ever deleting the only campaign entry',()=>{
+  const last={stage:10,score:9000,saved:18,signal:false}
+  const setup=()=>{
+    const disk=storage(), write=disk.setItem; fill(disk)
+    disk.data.set('relevo.checkpoint.Arcade.0',' '.repeat(5000))
+    const saves=createCheckpoints(disk)
+    assert.ok(saves.advance(mode,last)); disk.setItem=write
+    const g=mission(last,'Maix',undefined,mode); touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,last))
+    return {disk,saves}
+  }
+  const ok=setup(); ok.saves.finish(mode,last)
+  assert.equal(ok.saves.canResume(mode,last),false)
+  assert.deepEqual(createCheckpoints(ok.disk).campaign(mode),last)
+  const denied=setup(); denied.disk.setItem=full
+  denied.saves.finish(mode,last)
+  assert.equal(denied.saves.canResume(mode,last),false)
+  assert.deepEqual(createCheckpoints(denied.disk).campaign(mode),last)
+})
+
+test('a stale post that could not be removed never outranks a better campaign',()=>{
+  const saved={stage:3,score:900,saved:2,signal:false}, improved={...saved,saved:4}
+  const disk=storage(), saves=createCheckpoints(disk), g=mission(saved,'Maix',undefined,mode)
+  touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,saved))
+  disk.removeItem=()=>{throw Error('denied')}
+  assert.ok(saves.advance(mode,improved))
+  assert.deepEqual(createCheckpoints(disk).campaign(mode),improved)
+})

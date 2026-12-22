@@ -42,13 +42,16 @@ export function mission(state:Progress,hero:Hero,partner:Hero|undefined,mode:Mod
   return game
 }
 
+// More rescues or a restored signal, without giving up either.
+export const better=(a:Progress,b:Progress)=>
+  a.saved>=b.saved && a.signal>=b.signal && (a.saved>b.saved || a.signal>b.signal)
+
 // A replay that catches up returns to the saved campaign, unless it rescued more
 // civilians or restored the signal without giving up either. `held` is what the
 // player would resume: the post inside that sector, if any.
 export function rejoin(run:Progress,saved:Progress,held=saved):{entry:Progress,replay:boolean,store:boolean} {
   if(run.stage<saved.stage) return {entry:run,replay:true,store:false}
-  const better=run.saved>=held.saved && run.signal>=held.signal && (run.saved>held.saved || run.signal>held.signal)
-  if(run.stage>saved.stage || better) return {entry:run,replay:false,store:true}
+  if(run.stage>saved.stage || better(run,held)) return {entry:run,replay:false,store:true}
   return {entry:saved,replay:false,store:false}
 }
 

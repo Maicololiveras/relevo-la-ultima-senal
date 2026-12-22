@@ -455,8 +455,7 @@ function finish() {
   }
   if (game.events.includes('win')) {
     completion.record(difficulty,'main',game.stage);
-    // Drops the post, never the campaign entry it may be holding.
-    if (!replay) posts.advance(difficulty, savedRoute()) || posts.clear(difficulty,0);
+    if (!replay) posts.finish(difficulty, savedRoute());
   }
   awards.record(game.ending);
   const credits=game.events.includes('win') ? reward(wardrobe,difficulty+':main:'+game.stage,6) : 0;

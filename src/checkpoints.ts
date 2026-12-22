@@ -1,4 +1,4 @@
-import {load, mission, parse, progress, save as saveCampaign, type Progress} from './campaign.ts'
+import {better, load, mission, parse, progress, save as saveCampaign, type Progress} from './campaign.ts'
 import type {modes} from './difficulty.ts'
 import type {Game, Hero} from './game.ts'
 import {stageNames, type Item} from './levels.ts'
@@ -157,13 +157,18 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     clear(mode,0)
     return true
   }
+  // The campaign was won: retire its post. If nothing can be written, hide it from
+  // this tab but leave the disk alone, since the post may hold the only campaign entry.
+  function finish(mode:Mode,entry:Progress) {
+    if(!advance(mode,entry)) session.set(key(mode,0,0),null)
+  }
   // The post records the campaign entry it belongs to, which outlives a refused campaign write.
   function campaign(mode:Mode):Progress {
     if(!storage) return progress()
     const disk=load(storage,mode)
     try {
       const entry=parse(JSON.parse(storage.getItem(key(mode,0,0)) ?? 'null')?.entry)
-      if(entry && entry.stage>=disk.stage) return entry
+      if(entry && (entry.stage>disk.stage || (entry.stage===disk.stage && !better(disk,entry)))) return entry
     } catch { /* Unavailable storage or malformed JSON. */ }
     return disk
   }
@@ -173,5 +178,5 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     return s && same(s.entry,entry) ? {stage:s.stage,score:s.score,saved:s.saved,signal:s.signal} : undefined
   }
   const canResume=(mode:Mode,entry:Progress)=>!!resumable(mode,entry)
-  return {save,restore,clear,advance,campaign,latest,resumable,canResume,isPersistent}
+  return {save,restore,clear,advance,finish,campaign,latest,resumable,canResume,isPersistent}
 }
