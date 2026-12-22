@@ -3,7 +3,28 @@ import assert from 'node:assert/strict'
 import * as memories from '../src/memories.ts'
 import { mission, progress } from '../src/campaign.ts'
 import { step } from '../src/game.ts'
+import { Wardrobe } from '../src/wardrobe.ts'
+import { briefing } from '../src/briefing.ts'
 const { memory } = memories
+
+test('briefing timer waits for an open volume dialog before combat',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const mixer=new EventTarget()
+  const button={focus(){}}
+  const scene={style:{setProperty(){}},querySelector:s=>s==='button'?button:{}}
+  const panel={classList:{add(){},remove(){}},replaceChildren(child){scene.parentNode=child?this:null}}
+  const doc={createElement:()=>scene,querySelector:()=>mixer}
+  globalThis.document=doc
+  t.after(()=>delete globalThis.document)
+  let starts=0
+  briefing(panel,2,()=>starts++)
+  t.mock.timers.tick(7200)
+  assert.equal(starts,0)
+  doc.querySelector=()=>null
+  mixer.dispatchEvent(new Event('close'))
+  mixer.dispatchEvent(new Event('close'))
+  assert.equal(starts,1)
+})
 
 test('last rescue and co-op exit on the same tick keep the memory and stage progress',()=>{
   const game=mission({...progress(),stage:9,saved:16},'Maix','Brasa','Arcade')
@@ -11,6 +32,9 @@ test('last rescue and co-op exit on the same tick keep the memory and stage prog
   const [first,last]=game.items.filter(i=>i.kind==='rescue')
   first.active=true
   game.saved++
+  const wardrobe=new Wardrobe()
+  wardrobe.earn(`${game.hero}:${game.scene}:${first.x}`)
+  assert.equal(wardrobe.credits,1)
   const before=game.saved
   const exit=game.items.find(i=>i.kind==='exit')
   Object.assign(game.player,{x:last.x,y:last.y+10})
@@ -19,8 +43,10 @@ test('last rescue and co-op exit on the same tick keep the memory and stage prog
   assert.equal(game.ending,'Etapa superada')
   assert.equal(progress(game).stage,10)
   assert.equal(progress(game).saved,18)
-  assert.equal(memories.rescueMemory(game,before)?.file,'hidden9')
-  assert.equal(memories.rescueMemory(game,game.saved),undefined)
+  assert.equal(memories.processRescues(game,before,wardrobe)?.file,'hidden9')
+  assert.equal(wardrobe.credits,2)
+  assert.equal(memories.processRescues(game,game.saved,wardrobe),undefined)
+  assert.equal(wardrobe.credits,2)
 })
 
 const sectors = Array.from({length:10}, (_, i) => i+1)

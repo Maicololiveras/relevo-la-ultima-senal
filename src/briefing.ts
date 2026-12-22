@@ -116,6 +116,11 @@ export function briefing(panel: HTMLElement, stage: number, complete: () => void
     clearTimeout(change);
     clearTimeout(end);
     if (scene.parentNode !== panel) return;
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) {
+      dialog.addEventListener('close', finish, { once: true });
+      return;
+    }
     panel.replaceChildren();
     panel.classList.remove('cinema', 'briefing');
     complete();

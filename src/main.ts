@@ -1,6 +1,6 @@
 import { prologue as rewind, epilogue } from './rewind.ts';
 import { openForge, reward, loadout } from './forge.ts';
-import { memory, recall, rescueMemory } from './memories.ts';
+import { memory, recall, processRescues } from './memories.ts';
 import { openMap } from './atlas.ts';
 import { available, completed, complete } from './routes.ts';
 import { operation } from './operations.ts';
@@ -258,7 +258,7 @@ function start() {
   sound.say(game.hero);
 }
 
-function introduction(rescued?:ReturnType<typeof rescueMemory>) {
+function introduction(rescued?:ReturnType<typeof processRescues>) {
   mode = 'cinema';
   inputEnabled(false);
   pauseButton.disabled = true;
@@ -468,7 +468,6 @@ function showRescues(announce = false) {
   const hunt=game.operation && game.operation%2===0;
   const label = hunt ? 'Élites '+(2-game.enemies.filter(e=>e.special && e.special>=15).length)+'/2' : targets.length ? `Rescates ${saved.length}/${targets.length}` : '';
   if (announce && saved.length && label !== el('rescues').textContent) {
-    for (const item of saved) wardrobe.earn(`${game.hero}:${game.scene}:${item.x}`);
     notify(`Civil a salvo · ${label}`);
     sound.say(game.hero, 'rescue');
   }
@@ -496,7 +495,8 @@ const advance = clock(() => {
   for (const e of game.events) {
     if (awards.record(e)) notify(e === 'break' ? '★ Demolición' : '★ Bajo el andén');
   }
-  const rescued=rescueMemory(game,previousSaved);
+  const rescued=processRescues(game,previousSaved,wardrobe);
+  if (game.events.includes('pickup')) showRescues(true);
   if (game.ending === 'Etapa superada') {
     const credits=reward(wardrobe,difficulty+':main:'+game.stage,6);
     entry = progress(game);
@@ -531,7 +531,7 @@ const advance = clock(() => {
     showRescues();
     introduction();
   }
-  if (game.events.includes('pickup') || (game.operation && game.events.includes('boom'))) showRescues(true);
+  if (game.operation && game.events.includes('boom')) showRescues(true);
   const center = game.partner ? (game.player.x + game.partner.player.x) / 2 - 192 : game.player.x - 144;
   const target = Math.max(0, Math.min(game.width - canvas.width, center));
   camera = scene !== game.scene || Math.abs(camera - target) > 260 ? target : camera + (target - camera) * .13;

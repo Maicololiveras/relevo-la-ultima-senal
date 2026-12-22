@@ -1,3 +1,4 @@
+import type { Wardrobe } from './wardrobe.ts'
 import type { Game } from './game.ts'
 
 type Trigger = 'start' | 'nest' | 'rescued'
@@ -28,8 +29,12 @@ export function memory(stage:number, event:Trigger, side:boolean) {
   return side ? undefined : scenes[event][stage]
 }
 
-export function rescueMemory(game:Game,previousSaved:number) {
-  if(game.saved<=previousSaved || game.secret || game.operation)return
+export function processRescues(game:Game,previousSaved:number,wardrobe:Wardrobe) {
+  if(game.saved<=previousSaved)return
+  for(const item of game.items) {
+    if(item.kind==='rescue' && item.active)wardrobe.earn(`${game.hero}:${game.scene}:${item.x}`)
+  }
+  if(game.secret || game.operation)return
   if(!game.items.some(item=>item.kind==='rescue'&&!item.active))return memory(game.stage,'rescued',false)
 }
 
