@@ -31,6 +31,9 @@ import { TouchPad } from './touch.ts';
 import { Pads } from './pads.ts';
 import { Awards, radioCat } from './awards.ts';
 const wardrobe = new Wardrobe();
+import { Coins } from './coins.ts';
+import { equipped, rank, tint } from './wardrobe.ts';
+let coins = new Coins();
 let fruits = new FruitPowers();
 let storage: Storage | undefined;
 let difficulty: keyof typeof modes = 'Arcade';
@@ -45,7 +48,7 @@ let replay = false;
 const completion = createCompletion(storage);
 let inside = 0;
 let finalBattle = false;
-let suspended: {game:ReturnType<typeof create>, fruits:FruitPowers, camera:number, track:string, time:number} | undefined;
+let suspended: {game:ReturnType<typeof create>, fruits:FruitPowers, coins:Coins, camera:number, track:string, time:number} | undefined;
 function recordBook() {
   return completion.status(difficulty,savedRoute().stage,sideProgress());
 }
@@ -224,7 +227,7 @@ function mainMenu() {
     difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
   });
   options.append(launch, button('Elegir personaje', selector), button('Mapa de misiones', atlas),
-    button('Forja', () => openForge(wardrobe)), difficultyButton, route, secret);
+    button('Forja', () => openForge(wardrobe,agents[selected])), difficultyButton, route, secret);
   panel.append(options, hero, summary);
   launch.focus();
 }
@@ -295,6 +298,18 @@ function start() {
     : game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
     : mission(entry, agents[selected], agents[second], difficulty);
   game.gear=loadout(wardrobe);
+  const clothing=equipped(wardrobe,'clothing'), armor=equipped(wardrobe,'armor');
+  const weapon=Number(equipped(wardrobe,'weapon').at(-1));
+  game.weapon=weapon===5 ? 0 : weapon===6 ? 2 : weapon;
+  if(game.partner)game.partner.weapon=game.weapon;
+  game.gear.kit={
+    ranks:Array.from({length:7},(_,i)=>rank(wardrobe,'weapon'+i)),
+    colors:Array.from({length:7},(_,i)=>tint(wardrobe,'weapon'+i)),
+    clothing:Number(clothing.at(-1)),armor:Number(armor.at(-1)),
+    clothTint:tint(wardrobe,clothing),armorTint:tint(wardrobe,armor),
+    mobility:rank(wardrobe,clothing),protection:rank(wardrobe,armor)
+  };
+  coins=new Coins();
   try { storage?.setItem('relevo.difficulty',difficulty); } catch { /* Session only. */ }
   const restored = !finalBattle && (inside ? mode==='pause' : mode==='main' && !replay)
     && posts.restore(game,difficulty,entry,inside);
@@ -374,14 +389,14 @@ function resume() {
 }
 
 function enterInterior(id:number) {
-  suspended={game,fruits,camera,track:music.src,time:music.currentTime};
+  suspended={game,fruits,coins,camera,track:music.src,time:music.currentTime};
   inside=id;
   start();
 }
 
 function returnToSector() {
   if(!suspended)return;
-  ({game,fruits,camera}=suspended);
+  ({game,fruits,coins,camera}=suspended);
   music.src=suspended.track;
   music.currentTime=suspended.time;
   suspended=undefined;
@@ -597,7 +612,13 @@ const advance = clock(() => {
   fruits.before(game, input.power || partner.power);
   const previousSaved=game.saved;
   const previousPost=game.checkpoint;
+  coins.before(game);
   step(game, input, partner);
+  const collected=coins.after(game,!!inside || game.secret);
+  if(collected) {
+    wardrobe.collectCoins(collected);
+    notify('+'+collected+' ◈'+(inside || game.secret ? ' · Caverna ×2' : ''));
+  }
   fruits.after(game);
   for (const e of game.events) {
     if (awards.record(e)) notify(e === 'break' ? '★ Demolición' : '★ Bajo el andén');
@@ -677,6 +698,7 @@ function frame(now: number) {
   const view = (offset: number) => {
     drawWorld(ctx, game, offset);
     fruits.draw(ctx, offset);
+    coins.draw(ctx,offset);
     if (pirate) radioCat(ctx, game.player.x - offset, game.player.y, game.tick);
   };
   if (game.partner && splitScreen()) {
@@ -699,7 +721,7 @@ function frame(now: number) {
 
 function updateHud() {
   const team = game.partner ? `J1 ${statusLine(game)}  J2 ${statusLine(game.partner)}` : statusLine(game);
-  updateLabel('status', `♥ ${game.lives}  ${team}`);
+  updateLabel('status', `♥ ${game.lives}  ${team} · ◈ ${wardrobe.credits}`);
   updateLabel('points', `${fruits.label}  ${game.scene} · ${game.score}`);
   el('hint').hidden = !game.hint;
   updateLabel('hint', game.hint);

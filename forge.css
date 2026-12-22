@@ -30,3 +30,22 @@
   .forge section { grid-template-columns: 1fr }
   .forge section button { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 10px }
 }
+
+.forge nav,.trade,.swatches { display:flex; gap:6px; margin:12px 0 }
+.forge nav button,.trade button { flex:1; font-size:.95rem; padding:9px 4px }
+.bench { display:grid; grid-template-columns:30% 1fr; gap:16px }
+.rack { display:flex; flex-direction:column; gap:5px }
+.rack button { text-align:left; font-size:.95rem; padding:10px }
+.rack .worn::before { content:"✓ "; color:var(--gold) }
+.bench canvas { display:block; width:100%; height:auto; image-rendering:pixelated; background:radial-gradient(ellipse,#18455b,#061523); border:1px solid #37617b }
+.bench h3 { margin:8px 0 }
+.forge .swatches button { flex:1; min-width:0; padding:0; height:32px; background:var(--tint); border:3px solid #07121f }
+.swatches button[aria-pressed=true] { outline:2px solid #fff }
+.comparison div { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:4px 0; border-bottom:1px solid #273e50 }
+.comparison strong { color:var(--signal); font-variant-numeric:tabular-nums }
+@media(max-width:540px) {
+  .bench { grid-template-columns:1fr; gap:8px }
+  .rack { flex-flow:row wrap }
+  .rack button { padding:6px; font-size:.85rem }
+  .bench canvas { max-width:300px; margin:auto }
+}

@@ -2,7 +2,8 @@ import type { Actor, Game, Input } from './game.ts'
 import type { Solid } from './levels.ts'
 import type { PointerAim } from './input.ts'
 
-const runSpeed = {Brasa:3, Tiza:2.65, Muro:2.35, Maix:2.65}
+import { boosted } from './kit.ts'
+export const runSpeed = {Brasa:3, Tiza:2.65, Muro:2.35, Maix:2.65}
 export function spawn(x:number) {
   return {x,y:180,vx:0,vy:0,facing:1 as 1|-1,ax:1,ay:0,grounded:true,crouch:false,hurt:false,wounded:false,relayContact:'',
     invuln:0,dash:0,shield:0,speed:0,guardCooldown:0,demon:0,demonMeter:0,demonCooldown:0,shoot:0,grace:0,buffer:0,dashed:false,
@@ -67,7 +68,7 @@ export function move(g:Game, actor:Actor, i:Input & PointerAim, platformDx:numbe
   } else if(p.dash) {
     p.vx=p.facing*6; p.vy=0
   } else {
-    const speed=p.crouch?1.05:(i.run?runSpeed[actor.hero]:1.55)*(p.speed?1.25:1)
+    const speed=p.crouch?1.05:boosted(i.run?runSpeed[actor.hero]:1.55,g.gear.kit?.mobility)*(p.speed?1.25:1)
     const accel=p.grounded?0.45:0.28
     p.vx+=Math.max(-accel,Math.min(accel,dir*speed-p.vx))
   }

@@ -5,6 +5,8 @@ type Game = ReturnType<typeof create>
 type Enemy = Game['enemies'][number]
 type Canvas = CanvasRenderingContext2D
 
+import { drawSuit, drawPiece } from './equipmentArt.ts'
+import { variant } from './kit.ts'
 const sheets = {
   Brasa: 'poses/Brasa', Tiza: 'poses/Tiza', Muro: 'poses/Muro', Maix: 'poses/Maix',
   gun: 'estacion/arsenal/Armas', fx: 'estacion/arsenal/Efectos', shot: 'estacion/arsenal/Proyectiles',
@@ -214,6 +216,8 @@ export function hero(c: Canvas, g: Game) {
     return
   }
   sprite(c, g.hero, frame % 4, frame >> 2, 48, 48, -24, -44)
+  const kit=g.gear.kit
+  if(kit) drawSuit(c,kit.clothing,kit.armor,kit.clothTint,kit.armorTint,t,p.crouch)
   if (g.hero === 'Muro' && p.crouch && !p.guardCooldown) {
     light(c, 14, -10, 11, '#48edff')
     c.fillStyle = '#82ffff'
@@ -231,7 +235,14 @@ export function hero(c: Canvas, g: Game) {
   const age = t - motion.shot
   const flash = age < 4 && p.shoot > 0
   const recoil = flash ? [3, 2, 1, 0][age] : 0
-  sprite(c, 'gun', flash ? 1 + age % 3 : 0, g.weapon, 48, 32, -recoil, -8, 24, 16)
+  if(kit) {
+    const id=variant(g.weapon,g.gear.weapon)
+    c.save()
+    c.translate(10-recoil,0)
+    c.scale(.5,.5)
+    drawPiece(c,'weapon'+id,kit.colors[id],kit.ranks[id],t)
+    c.restore()
+  } else sprite(c, 'gun', flash ? 1 + age % 3 : 0, g.weapon, 48, 32, -recoil, -8, 24, 16)
   if (flash) {
     const color = ['#66feff','#ffc055','#de78ff','#ff773e','#ff4762'][g.weapon]
     light(c, 18, 0, 17 - age * 3, color)

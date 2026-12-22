@@ -3,13 +3,18 @@ import { relay, type Enemy } from './levels.ts'
 import { height, spawn } from './physics.ts'
 
 export type Shot = {x:number,y:number,vx:number,vy:number,weapon:number,hostile:boolean,hero?:Hero,demon?:boolean,bonus?:number,life?:number,hits?:Enemy[]}
-const guns = [
+import { boosted, shieldTicks, variant } from './kit.ts'
+export const guns = [
   {speed:7,delay:9,life:45,damage:1},
   {speed:6,delay:22,life:32,damage:1},
   {speed:22,delay:19,life:17,damage:3},
   {speed:4,delay:3,life:14,damage:2},
   {speed:3.6,delay:34,life:78,damage:6}
 ]
+export function shotDamage(id:number,power:number,rank:number) {
+  const base=id===5 ? guns[0].damage : id===6 ? guns[2].damage*2 : guns[id].damage
+  return boosted(base,rank)+power
+}
 export function fire(g:Game,a:Actor) {
   const p=a.player, gun=guns[a.weapon]
   if(p.shoot) return
@@ -22,8 +27,8 @@ export function fire(g:Game,a:Actor) {
   g.events.push(`shot${a.weapon}`)
   const angles=a.weapon===1?[-0.32,-0.16,0,0.16,0.32]:[0]
   const twin=g.stage && g.gear.weapon===1 && a.weapon===0
-  const heavy=g.stage && g.gear.weapon===2 && a.weapon===2
-  const bonus=g.stage?g.gear.power+(heavy?gun.damage:0):0
+  const id=variant(a.weapon,g.gear.weapon)
+  const bonus=g.stage?shotDamage(id,g.gear.power,g.gear.kit?.ranks[id]??0)-gun.damage:0
   for(const angle of angles) {
     const c=Math.cos(angle), s=Math.sin(angle)
     for(const offset of twin?[-3,3]:[0]) {
@@ -47,17 +52,17 @@ export function hurt(g:Game,a:Actor,shot?:Shot) {
     p.guardCooldown=120; g.events.push('shield'); return
   }
   if(g.stage && g.gear.armor>0) {
-    g.gear.armor--; p.invuln=90; g.events.push('shield'); return
+    g.gear.armor--; p.invuln=shieldTicks(g.gear.kit?.protection); g.events.push('shield'); return
   }
   g.damageNumbers.push({x:p.x,y:p.y,tick:g.tick,amount:1,player:true})
   if(p.wounded) { die(g,a); return }
-  p.wounded=true; p.invuln=90; p.hurt=true
+  p.wounded=true; p.invuln=shieldTicks(g.gear.kit?.protection); p.hurt=true
   g.events.push('hit')
 }
 function damage(g:Game,e:Enemy,b:Shot) {
   if(e.hp<=0) return
-  const amount=Math.min(e.hp,(guns[b.weapon].damage+(b.bonus??0))*(b.demon?2:1))
-  e.hp-=amount
+  const amount=Math.min(e.hp,Math.round((guns[b.weapon].damage+(b.bonus??0))*(b.demon?200:100))/100)
+  e.hp=Math.round((e.hp-amount)*100)/100
   g.damageNumbers.push({x:e.x,y:e.y,tick:g.tick,amount,player:false})
   if(e.hp<=0) {
     g.events.push('boom'); g.score+=100
