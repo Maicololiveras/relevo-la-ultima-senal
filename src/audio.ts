@@ -1,3 +1,4 @@
+import { radio, recordings } from './voices.ts';
 import { roar } from './radio.ts';
 type Layer = [wave: OscillatorType, startHz: number, endHz: number, seconds: number, peak: number, ...notes: number[]];
 const weaponPan: Record<string, number> = { shot0: -.12, shot1: .14, shot2: .25, shot3: -.23, shot4: 0 };
@@ -19,17 +20,6 @@ const cues: Record<string, Layer[]> = {
   secret: [['sine', 440, 440, .13, .065, 523, 659, 988]],
   win: [['triangle', 523, 523, .16, .065, 659, 784, 1047, 1568]],
 };
-const radio = {
-  brasa: { pitch: 1.06, rate: 1.1, start: '¡Cúbranme! Llevo la señal.',
-    rescue: '¡Te tengo! Vamos al andén.', win: '¡Lo logramos, equipo!' },
-  tiza: { pitch: 1.18, rate: 1, start: 'Enlace listo. Voy por el relé.',
-    rescue: 'Civil a salvo. Sigo en línea.', win: 'Base, llegamos a la salida.' },
-  muro: { pitch: .82, rate: .92, start: 'Yo abro paso. ¡Síganme!',
-    rescue: 'Quédate detrás de mí. Yo te cubro.', win: 'Equipo fuera. Cambio y fuera.' },
-  maix: { pitch: .94, rate: 1.04, start: 'Aquí Maix. Patrulla nocturna en marcha.',
-    rescue: 'Sigue mi luz. Te llevo al andén.', win: 'Base, misión cumplida. Fin del turno nocturno.' },
-};
-
 export class Sound {
   private context?: AudioContext;
   private unlocked = false;
@@ -49,7 +39,9 @@ export class Sound {
   set voiceVolume(value: number) {
     this.voice = Math.min(1, Math.max(0, value));
     if (!this.voice) this.stopVoice();
+    else if (this.clip) this.clip.volume = this.voice;
   }
+  private clip?: HTMLAudioElement;
   private speaking?: SpeechSynthesisUtterance;
 
   get muted() { return this.silent; }
@@ -146,12 +138,36 @@ export class Sound {
     const id = hero.toLowerCase();
     if (!Object.hasOwn(radio, id)) return;
     const profile = radio[id as keyof typeof radio];
+    const text = message ?? profile[situation ?? 'start'];
+    const recording = recordings.find(r => r.voice === profile.voice && r.text === text);
+    this.stopVoice();
+    if (recording && window.Audio) {
+      try {
+        const clip = this.clip = new window.Audio(recording.file);
+        clip.volume = this.voice;
+        clip.onended = () => {
+          if (this.clip === clip) this.clip = undefined;
+        };
+        const fallback = () => {
+          if (this.clip !== clip) return;
+          this.stopVoice();
+          this.sayLocal(text, profile);
+        };
+        clip.onerror = fallback;
+        void clip.play().catch(fallback);
+        return;
+      } catch { this.stopVoice(); }
+    }
+    this.sayLocal(text, profile);
+  }
+
+  private sayLocal(text: string, profile: typeof radio[keyof typeof radio]) {
     try {
       const speech = window.speechSynthesis;
       const voices = speech.getVoices().filter(v => v.localService === true && /^es(-|$)/i.test(v.lang));
       const voice = voices.find(v => /^es-(419|AR|BO|CL|CO|CR|CU|DO|EC|GT|HN|MX|NI|PA|PE|PR|PY|SV|UY|VE)(-|$)/i.test(v.lang)) ?? voices[0];
       if (!voice) return;
-      const line = new window.SpeechSynthesisUtterance(message ?? profile[situation ?? 'start']);
+      const line = new window.SpeechSynthesisUtterance(text);
       line.voice = voice;
       line.volume = this.voice;
       line.lang = voice.lang;
@@ -160,7 +176,6 @@ export class Sound {
       line.onend = line.onerror = () => {
         if (this.speaking === line) this.speaking = undefined;
       };
-      if (this.speaking) speech.cancel();
       this.speaking = line;
       speech.speak(line);
     } catch { /* No speech fallback: voices must be local. */ }
@@ -179,6 +194,9 @@ export class Sound {
   }
 
   private stopVoice() {
+    const clip = this.clip;
+    this.clip = undefined;
+    clip?.pause();
     if (this.speaking) {
       window.speechSynthesis.cancel();
       this.speaking = undefined;

@@ -1,6 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sound } from '../src/audio.ts';
+import { radioLine } from '../src/radio.ts';
+
+test('all 92 radio calls select distinct local recordings for the four Edge speakers', async t => {
+  const { sound } = audioGraph(t);
+  const paths = new Set();
+  window.Audio = class {
+    constructor(path){ this.path = path; }
+    async play(){ paths.add(this.path); }
+    pause(){}
+  };
+  for (const hero of ['Brasa','Tiza','Muro','Maix']) {
+    for (const event of [undefined,'rescue','win']) sound.say(hero,event);
+    for (let stage=1; stage<=10; stage++) {
+      for (const mutation of [false,true]) sound.say(hero,undefined,radioLine(hero,stage,mutation));
+    }
+  }
+  assert.equal(paths.size,92);
+  const { recordings } = await import('../src/voices.ts');
+  assert.deepEqual(paths,new Set(recordings.map(r=>r.file)));
+  assert.deepEqual(new Set(recordings.map(r=>r.voice)),new Set([
+    'es-CO-SalomeNeural','es-MX-DaliaNeural','es-MX-JorgeNeural','es-CO-GonzaloNeural'
+  ]));
+  assert.ok(recordings.some(r=>r.voice==='es-CO-GonzaloNeural' && r.text.startsWith('Aquí Maix')));
+});
+
+test('recordings follow voice gain, interruption, mute and stop; only current failures speak locally', async t => {
+  const { sound } = audioGraph(t);
+  const clips = [], spoken = [];
+  window.Audio = class {
+    play(){ clips.push(this); return new Promise((_,reject)=>{ this.fail=reject; }); }
+    pause(){ this.paused=true; }
+  };
+  window.SpeechSynthesisUtterance = class { constructor(text){ this.text=text; } };
+  window.speechSynthesis = { getVoices:()=>[{lang:'es-CO',localService:true}],
+    speak(line){ spoken.push(line.text); }, cancel(){} };
+  sound.voiceVolume=.4;
+  sound.say('Brasa');
+  assert.equal(clips[0].volume,.4);
+  sound.voiceVolume=.7;
+  assert.equal(clips[0].volume,.7);
+  sound.say('Maix','win');
+  clips[0].fail();
+  clips[1].fail();
+  await Promise.resolve();
+  assert.deepEqual(spoken,['Base, misión cumplida. Fin del turno nocturno.']);
+  sound.say('Tiza'); sound.stop();
+  sound.say('Muro'); sound.muted=true; sound.say('Tiza');
+  sound.muted=false; sound.say('Brasa'); sound.voiceVolume=0; sound.say('Maix');
+  assert.equal(clips.length,5);
+  for (const clip of clips.slice(2)) clip.fail();
+  await Promise.resolve();
+  assert.ok(clips.every(c=>c.paused));
+  assert.equal(spoken.length,1);
+});
 
 test('each weapon and explosion has a distinct layered attack with headroom', t => {
   const tones = [];

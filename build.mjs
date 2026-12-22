@@ -1,5 +1,6 @@
 import { stripTypeScriptTypes } from 'node:module';
 import { mkdir, readFile, writeFile, copyFile, readdir, lstat, rm } from 'node:fs/promises';
+import { recordings } from './src/voices.ts';
 import { memoryFiles } from './src/memories.ts';
 import { dirname } from 'node:path';
 
@@ -15,7 +16,7 @@ await rm('dist/expedition.css', { force: true });
 for (const name of experimental) await rm(`dist/src/${name}.js`, { force: true });
 
 // Emit only game assets. No development tools or capture files in the browser build.
-const files = [...memoryFiles, 'index.html', 'game.css', 'touch.css', 'briefing.css', 'mixer.css', 'atlas.css', 'forge.css', 'rewind.css',
+const files = [...recordings.map(r => r.file), ...memoryFiles, 'index.html', 'game.css', 'touch.css', 'briefing.css', 'mixer.css', 'atlas.css', 'forge.css', 'rewind.css',
   ...Array.from({length:10},(_,i)=>'artifacts/bosses/'+(i+1)+'.svg'), 'artifacts/audio/estacion.wav',
   ...Array.from({length:10}, (_,i) => `artifacts/audio/${String(i+1).padStart(2,'0')}.mp3`),
   'artifacts/audio/boss.mp3',
