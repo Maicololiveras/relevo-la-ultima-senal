@@ -55,7 +55,7 @@ function chart(unlocked:number) {
   </svg>`
 }
 
-export function openMap(unlocked:number, done:number[], mode:string, launch:(stage:number,id:number)=>void):void {
+export function openMap(unlocked:number, done:number[], mode:string, launch:(stage:number,id:number)=>void, interiors:number[]=[], finished:number[]=[]):void {
   const dialog = document.createElement('dialog')
   dialog.className = 'atlas'
   dialog.setAttribute('aria-labelledby','atlas-title')
@@ -82,7 +82,7 @@ export function openMap(unlocked:number, done:number[], mode:string, launch:(sta
     const stage = i+1
     const id = branch ? 2*i+branch : 0
     const locked = id ? !available(id,unlocked) : stage > unlocked
-    const cleared = id ? done.includes(id) : stage < unlocked
+    const cleared = id ? done.includes(id) : stage < unlocked || finished.includes(stage)
     const current = !id && stage === unlocked
     const state = locked ? 'Bloqueada' : cleared ? 'Superada' : current ? 'Actual' : 'Disponible'
     const kind = branch ? `Misión ${number(id)} · ${branch===1?'Accesible':'Intensa'}` : 'Principal'
@@ -110,9 +110,11 @@ export function openMap(unlocked:number, done:number[], mode:string, launch:(sta
       detail.querySelector('h3')!.textContent = title
       detail.querySelector('strong')!.textContent = locked ? `Bloqueada · Alcanza el sector ${number(stage)} en la campaña` : state
       paragraphs[0].textContent = id ? story.story : chapters[i]
-      paragraphs[1].textContent = id ? `Objetivo: ${story.objective}` : ''
-      action.disabled = locked || (!id && !current)
-      action.textContent = action.disabled ? state : id ? cleared ? 'Repetir misión' : 'Iniciar misión' : 'Iniciar sector'
+      const count = [stage*2-1,stage*2].filter(n=>interiors.includes(n)).length
+      paragraphs[1].textContent = id ? `Objetivo: ${story.objective}` :
+        locked ? '' : `Subniveles ${count}/2 · Entrá al sector y abrí Pausa.`
+      action.disabled = locked
+      action.textContent = action.disabled ? state : id ? cleared ? 'Repetir misión' : 'Iniciar misión' : current ? 'Iniciar sector' : 'Repetir sector'
       action.onclick = action.disabled ? null : () => {
         dialog.close()
         launch(stage,id)

@@ -5,6 +5,9 @@ import { openMap } from './atlas.ts';
 import { available, completed, complete } from './routes.ts';
 import { operation } from './operations.ts';
 import { stories } from './stories.ts';
+import { interior, interiorNames } from './interiors.ts';
+import { giantMission, giantName } from './giant.ts';
+import { createCompletion } from './completion.ts';
 import { createSeen } from './seen.ts';
 import { createCheckpoints } from './checkpoints.ts';
 import { progress, mission, load, save } from './campaign.ts';
@@ -39,6 +42,13 @@ try {
 const seen = createSeen(storage);
 const posts = createCheckpoints(storage);
 let replay = false;
+const completion = createCompletion(storage);
+let inside = 0;
+let finalBattle = false;
+let suspended: {game:ReturnType<typeof create>, fruits:FruitPowers, camera:number, track:string, time:number} | undefined;
+function recordBook() {
+  return completion.status(difficulty,savedRoute().stage,sideProgress());
+}
 
 const canvas = document.querySelector('canvas')!;
 const ctx = canvas.getContext('2d')!;
@@ -130,13 +140,14 @@ function clearSide(id:number) {
 function atlas() {
   const route=savedRoute();
   const done=sideProgress();
+  const book=recordBook();
   openMap(route.stage,done,difficulty,(stage,id)=>{
-    if (id ? !available(id,route.stage) || Math.ceil(id/2)!==stage : stage!==route.stage) return;
-    entry=route;
-    replay=false;
+    if (id ? !available(id,route.stage) || Math.ceil(id/2)!==stage : stage>route.stage) return;
+    replay=!id && stage<route.stage;
+    entry=replay ? {...progress(),stage} : route;
     game.operation=id;
     start();
-  });
+  },book.interior,book.main);
 }
 
 function paint(card: HTMLElement, name: typeof agents[number]) {
@@ -157,6 +168,9 @@ function mainMenu() {
       second = team.partner ? agents.indexOf(team.partner) : -1;
     }
   }
+  inside = 0;
+  finalBattle = false;
+  suspended = undefined;
   mode = 'main';
   el('watch').hidden = false;
   camera = kick = 0;
@@ -179,13 +193,20 @@ function mainMenu() {
   const options = document.createElement('div');
   options.className = 'commands';
   const launch = button('Iniciar juego', () => start(), 'primary');
+  const secret = button('★ '+giantName,()=>{
+    if(!recordBook().unlocked) return;
+    finalBattle=true;
+    start();
+  });
   const route = button('', () => {
     replay = !replay;
     entry = replay ? progress() : savedRoute();
     showRoute();
   });
   function showRoute() {
-    summary.textContent = `Sector ${entry.stage}/10 · ${entry.saved}/20 rescates · ${sideProgress().length}/20 secundarias`;
+    const book=recordBook();
+    secret.hidden=!book.unlocked;
+    summary.textContent = `Sector ${entry.stage}/10 · ${entry.saved}/20 rescates · ${book.total}/50 victorias`;
     const saved = savedRoute();
     const post = posts.latest(difficulty,0);
     const hasPost = post?.stage === saved.stage;
@@ -203,7 +224,7 @@ function mainMenu() {
     difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
   });
   options.append(launch, button('Elegir personaje', selector), button('Mapa de misiones', atlas),
-    button('Forja', () => openForge(wardrobe)), difficultyButton, route);
+    button('Forja', () => openForge(wardrobe)), difficultyButton, route, secret);
   panel.append(options, hero, summary);
   launch.focus();
 }
@@ -269,11 +290,14 @@ function selector() {
 
 function start() {
   el('watch').hidden = true;
-  game = game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
+  game = finalBattle ? giantMission(agents[selected],agents[second],difficulty)
+    : inside ? interior(inside,agents[selected],agents[second],difficulty)
+    : game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
     : mission(entry, agents[selected], agents[second], difficulty);
   game.gear=loadout(wardrobe);
   try { storage?.setItem('relevo.difficulty',difficulty); } catch { /* Session only. */ }
-  const restored = mode === 'main' && !replay && posts.restore(game,difficulty,entry);
+  const restored = !finalBattle && (inside ? !!suspended && mode==='pause' && game.scene!==suspended.game.scene : mode==='main' && !replay)
+    && posts.restore(game,difficulty,entry,inside);
   el('touch').querySelector('button.touch-skill')!.textContent = game.hero === 'Maix' ? 'Demonio' : 'Impulso »';
   panel.className = '';
   if (game.partner) setHeroSheet(game.partner.hero, wardrobe.sheet(game.partner.hero, getHeroSheet(game.partner.hero)));
@@ -285,7 +309,7 @@ function start() {
   camera = Math.max(0,Math.min(game.width-canvas.width,game.player.x-144));
   if (restored) notify('Partida recuperada · Puesto ' + postNumber());
   sound.unlock();
-  if (mode === 'main' || mode === 'play' || mode === 'cinema') introduction();
+  if (!inside && !finalBattle && (mode === 'main' || mode === 'play' || mode === 'cinema')) introduction();
   else resume();
   sound.say(game.hero);
 }
@@ -349,6 +373,23 @@ function resume() {
   if (!sound.muted) void music.play().catch(() => {});
 }
 
+function enterInterior(id:number) {
+  suspended={game,fruits,camera,track:music.src,time:music.currentTime};
+  inside=id;
+  start();
+}
+
+function returnToSector() {
+  if(!suspended)return;
+  ({game,fruits,camera}=suspended);
+  music.src=suspended.track;
+  music.currentTime=suspended.time;
+  suspended=undefined;
+  inside=kick=0;
+  showRescues();
+  resume();
+}
+
 function pause(reason: string) {
   if (mode !== 'play') return;
   mode = 'pause';
@@ -358,12 +399,35 @@ function pause(reason: string) {
   }
   overlay('Pausa', `${reason} · ${game.hero} · ${game.scene}`);
   panel.append(button('Continuar', resume, 'primary'), button('Reiniciar', start), button('Menú principal', mainMenu));
+  if (inside) panel.append(button('Volver al sector',returnToSector));
+  else if(!finalBattle && !game.operation && !game.secret) {
+    const book=recordBook();
+    for(const id of [game.stage*2-1,game.stage*2]) {
+      const tag=book.interior.includes(id)?'✓ ':posts.latest(difficulty,0,id)?'Continuar · ':'';
+      panel.append(button(tag+'Subnivel '+(id%2?'A':'B')+' · '+interiorNames[id-1],()=>enterInterior(id)));
+    }
+  }
   panel.querySelector('button')!.focus({ preventScroll: true });
 }
 
 function finish() {
   mode = 'end';
   pauseButton.disabled = true;
+  if (inside || finalBattle) {
+    const won=game.ending!=='Game Over' && (game.ending==='Etapa superada'||game.events.includes('win')||game.ending==='Sol extinguido');
+    const persistent=!won || !inside || completion.record(difficulty,'interior',inside);
+    if (won && inside) posts.clear(difficulty,0,inside);
+    const book=recordBook();
+    const title=won ? (inside?'Subnivel superado':'Sol extinguido') : game.ending;
+    const detail=finalBattle && won ? 'El Sol Hueco se apagó. Por primera vez, la radio está en silencio.' :
+      game.scene+' · '+book.total+'/50 victorias'+(!persistent?' · Solo en esta pestaña':'');
+    overlay(title,detail);
+    if(inside)panel.append(button('Volver al sector',returnToSector,'primary'));
+    if(!won)panel.append(button('Reintentar',start,inside?'':'primary'));
+    panel.append(button('Menú principal',mainMenu));
+    panel.querySelector('button')!.focus();
+    return;
+  }
   if (game.operation) {
     const id=game.operation;
     const won=game.ending==='Operación completada';
@@ -375,7 +439,10 @@ function finish() {
     panel.querySelector('button')!.focus();
     return;
   }
-  if (game.events.includes('win') && !replay) posts.clear(difficulty,0);
+  if (game.events.includes('win')) {
+    completion.record(difficulty,'main',game.stage);
+    if (!replay) posts.clear(difficulty,0);
+  }
   awards.record(game.ending);
   const credits=game.events.includes('win') ? reward(wardrobe,difficulty+':main:'+game.stage,6) : 0;
   overlay(game.ending, `${epilogue(game.ending)} ${game.hero} · ${game.saved}/20 rescates · ${game.score} puntos`+(credits?' · +'+credits+' créditos':''));
@@ -523,7 +590,8 @@ const advance = clock(() => {
   if (mode !== 'play') return;
   const scene = game.scene;
   const offset = splitScreen() ? splitOffset(game.player.x) : Math.round(camera);
-  const origin = { x: game.player.x - offset, y: game.player.y - 10 };
+  const jitter=shake && kick ? (kick%2?1:-1) : 0;
+  const origin = { x: game.player.x - offset + jitter, y: game.player.y - 10 };
   const [input, partner] = pads.read(touch.merge(controls.read(origin)), !!game.partner);
   if (mode !== 'play') return;
   fruits.before(game, input.power || partner.power);
@@ -535,14 +603,20 @@ const advance = clock(() => {
     if (awards.record(e)) notify(e === 'break' ? '★ Demolición' : '★ Bajo el andén');
   }
   const rescued=processRescues(game,previousSaved,wardrobe);
-  if (previousPost!==game.checkpoint && !game.secret && !replay && !game.ending) {
-    if (posts.save(game,difficulty,entry)) {
-      const label = posts.isPersistent(difficulty,game.operation) ? 'Guardado' : 'Solo en esta pestaña';
+  if (previousPost!==game.checkpoint && !game.secret && (!replay||inside) && !game.ending) {
+    if (posts.save(game,difficulty,entry,inside)) {
+      const label = posts.isPersistent(difficulty,game.operation,inside) ? 'Guardado' : 'Solo en esta pestaña';
       notify(label+' · Puesto '+postNumber());
     }
   }
   if (game.events.includes('pickup')) showRescues(true);
+  if (finalBattle && !game.ending && !game.enemies.length) {
+    game.ending='Sol extinguido';
+    sound.play(['win']);
+  }
+  if ((inside || finalBattle) && game.ending) return finish();
   if (game.ending === 'Etapa superada') {
+    completion.record(difficulty,'main',game.stage);
     const credits=reward(wardrobe,difficulty+':main:'+game.stage,6);
     entry = progress(game);
     let persistent = true;
@@ -570,7 +644,7 @@ const advance = clock(() => {
     const call=radioLine(game.hero,game.stage,changing);
     if (changing) sound.mutation(game.stage);
     sound.say(game.hero,undefined,call);
-    notify(changing ? call : bossNames[game.stage-1]);
+    notify(finalBattle ? giantName : changing ? call : bossNames[game.stage-1]);
   }
   if (scene !== game.scene) {
     music.src = 'artifacts/audio/estacion.wav';
