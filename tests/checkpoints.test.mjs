@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {load, mission, progress} from '../src/campaign.ts'
+import {load, mission, progress, rejoin} from '../src/campaign.ts'
 import {createCheckpoints} from '../src/checkpoints.ts'
 import {step, objectiveMet} from '../src/game.ts'
 import {operation} from '../src/operations.ts'
@@ -264,4 +264,20 @@ test('a post stays resumable in this tab after reads fail or a rollback is refus
   assert.equal(b.saves.advance(mode,next),false)
   assert.equal(b.saves.isPersistent(mode,0),false)
   assert.ok(b.saves.restore(start(),mode,entry))
+})
+
+test('a weaker replay leaves the saved post intact; a stronger one replaces it',()=>{
+  const saved={stage:3,score:900,saved:2,signal:false}
+  for(const [rescues,replaces] of [[3,false],[4,true]]) {
+    const disk=storage(), saves=createCheckpoints(disk), g=mission(saved,'Maix',undefined,mode)
+    touch(g,g.items.find(i=>i.kind==='rescue')); touch(g,posts(g)[1])
+    assert.ok(saves.save(g,mode,saved)); assert.equal(g.saved,3)
+    const run={stage:3,score:9000,saved:rescues,signal:false}
+    const next=rejoin(run,saved,saves.resumable(mode,saved))
+    if(next.store) saves.advance(mode,next.entry)
+    assert.equal(next.store,replaces)
+    const reload=createCheckpoints(disk), fresh=mission(next.entry,'Maix',undefined,mode)
+    assert.equal(reload.restore(fresh,mode,next.entry),!replaces)
+    assert.equal(fresh.saved,replaces?4:3)
+  }
 })
