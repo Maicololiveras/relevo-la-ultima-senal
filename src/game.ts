@@ -15,7 +15,8 @@ function actor(hero:Hero, x:number) {
 export type Actor = ReturnType<typeof actor>
 export function create(hero:Hero, secondHero?:Hero) {
   return {...level(),...actor(hero,36),partner:secondHero?actor(secondHero,56):undefined,
-    gear:{armor:0,power:0,skill:0,weapon:0},
+    gear:{armor:0,power:0,skill:0,weapon:0} as {armor:number,power:number,skill:number,weapon:number,kit?:import('./kit.ts').Kit},
+    acid:[] as {x:number,y:number,w:number}[],
     damageNumbers:[] as {x:number,y:number,tick:number,amount:number,player:boolean}[],
     bursts:[] as {x:number,y:number,tick:number,kind:'bone'|'metal'|'mutation'}[],
     operation:0,stage:0,saved:0,signal:false,bossActive:false,tick:0,ending:'',score:0,lives:3,checkpoint:36,bridge:0,shots:[] as Shot[],events:[] as string[],hint:''}
@@ -91,7 +92,7 @@ function reinforce(g:Game,actors:Actor[]) {
   const rear=Math.min(...actors.map(a=>a.player.x))
   if(rear<next.at || rear>(g.secret?560:g.stage?g.width-350:1430)) return
   const e=next.enemy
-  g.hint=e.kind==='drone'?'¡Dron desde arriba!':'¡Alien por atrás!'
+  g.hint=e.kind==='drone'?'¡Dron desde arriba!':e.kind==='alien'?'¡Alien por atrás!':'¡Refuerzos por atrás!'
   if(next.warning===30) g.events.push('ambush')
   if(--next.warning) return
   const ahead=e.kind==='drone' && actors.every(a=>Math.abs(a.player.x-(rear+64))>=48)
@@ -185,6 +186,9 @@ export function step(g:Game,input:Input,secondInput:Input=idle) {
     const i=a===g?input:secondInput
     if(i.weapon>=0 && i.weapon<=4) a.weapon=i.weapon
     move(g,a,i,platformDx)
+    const p=a.player
+    if(p.grounded && g.acid.some(pool=>p.y===pool.y && p.x+6>pool.x && p.x-6<pool.x+pool.w)) hurt(g,a)
+    if(g.ending) return
     a.jumpHeld=i.jump; a.skillHeld=i.skill
     if(a.player.y>232) {
       die(g,a)

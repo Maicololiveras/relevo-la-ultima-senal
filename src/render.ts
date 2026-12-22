@@ -144,6 +144,17 @@ export function drawWorld(ctx: Canvas, g: Game, cameraX: number) {
     }
   }
   relayWiring(ctx, g)
+  for (const {x,y,w} of g.acid) {
+    ctx.fillStyle = '#346619'
+    ctx.fillRect(x,y,w,5)
+    ctx.fillStyle = '#aaff22'
+    ctx.fillRect(x,y-2,w,4)
+    ctx.fillStyle = '#efffa3'
+    for (let i=3;i<w;i+=8) {
+      const rise = (Math.floor(g.tick/5)+i*3)%11
+      ctx.fillRect(x+i,y-2-rise,2,2)
+    }
+  }
   const medic = g.items.find(item => item.kind === 'rescue')
   for (const item of g.items) {
     if (item.x < camera - 24 || item.x > camera + 408) continue

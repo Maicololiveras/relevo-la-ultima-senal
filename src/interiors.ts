@@ -74,7 +74,7 @@ function room(g:Game,x:number,kind:Room) {
   }
 }
 
-export function interior(id:number,hero:Hero,partner:Hero|undefined,mode:Mode):Game {
+export function interior(id:number,hero:Hero,partner:Hero|undefined,mode:Mode,rng:()=>number=()=>0):Game {
   const g=create(hero,partner), route=routes[id-1]
   g.stage=Math.ceil(id/2)
   g.scene=`Interior ${id} · ${route.name}`
@@ -87,6 +87,8 @@ export function interior(id:number,hero:Hero,partner:Hero|undefined,mode:Mode):G
       x+=152
     }
     room(g,x,kind)
+    // The bunker roof leaves too little clearance to jump underneath.
+    if(i===0) g.acid.push({x:x+244,y:kind==='bunker'?120:180,w:32})
     x+=400
     if(i===0 && g.stage===1) {
       g.items.push(item('on',424))
@@ -102,7 +104,10 @@ export function interior(id:number,hero:Hero,partner:Hero|undefined,mode:Mode):G
   g.solids.push(platform(start,180,g.width-start),platform(x+110,132,100,'oneway'))
   g.items.push(item('checkpoint',x+56),item('shield',x+160,122),item('exit',g.width-48))
   g.enemies.push(enemy(id%2?'beast':'cyborg',x+354))
-  g.reinforcements=reinforcements(800,x-400)
+  const [rear,sky]=reinforcements(800,x-400)
+  const kinds=['zombie','alien','soldier'] as const
+  const ambush=(at:number)=>({...rear,at,enemy:enemy(kinds[Math.floor(rng()*kinds.length)],0)})
+  g.reinforcements=[ambush(240),rear,ambush(x-680),sky]
   setDifficulty(g,mode)
   return g
 }

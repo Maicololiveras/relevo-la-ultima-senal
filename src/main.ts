@@ -291,12 +291,12 @@ function selector() {
 function start() {
   el('watch').hidden = true;
   game = finalBattle ? giantMission(agents[selected],agents[second],difficulty)
-    : inside ? interior(inside,agents[selected],agents[second],difficulty)
+    : inside ? interior(inside,agents[selected],agents[second],difficulty,Math.random)
     : game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
     : mission(entry, agents[selected], agents[second], difficulty);
   game.gear=loadout(wardrobe);
   try { storage?.setItem('relevo.difficulty',difficulty); } catch { /* Session only. */ }
-  const restored = !finalBattle && (inside ? !!suspended && mode==='pause' && game.scene!==suspended.game.scene : mode==='main' && !replay)
+  const restored = !finalBattle && (inside ? mode==='pause' : mode==='main' && !replay)
     && posts.restore(game,difficulty,entry,inside);
   el('touch').querySelector('button.touch-skill')!.textContent = game.hero === 'Maix' ? 'Demonio' : 'Impulso »';
   panel.className = '';
