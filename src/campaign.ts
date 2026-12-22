@@ -2,6 +2,8 @@ import { create, type Game, type Hero } from './game.ts'
 import { campaignLevel, enemy, stageNames } from './levels.ts'
 import { modes, setDifficulty } from './difficulty.ts'
 
+import {addHorde,clearGround} from './hordes.ts'
+
 type Mode = keyof typeof modes
 export type Progress = {stage:number,score:number,saved:number,signal:boolean}
 
@@ -25,9 +27,7 @@ export function mission(state:Progress,hero:Hero,partner:Hero|undefined,mode:Mod
   if(stage===10) boss.hp=90
   let next=stage===1?940:320, wave=0
   for(let x=next;x<boss.home-320;x+=16) {
-    if(x<next || game.items.some(i=>Math.abs(i.x-x)<36) ||
-      game.enemies.some(e=>Math.abs(e.home-x)<45) ||
-      game.solids.some(s=>s.kind==='solid' && s.y<180 && s.y+s.h>156 && x>=s.x-10 && x<=s.x+s.w+10)) continue
+    if(x<next || !clearGround(game,x,45)) continue
     const elite=wave===5 || wave===13
     const foe=enemy('soldier',x)
     foe.special=elite ? 15+(stage+wave)%3 : 11+(stage+wave)%4
@@ -36,6 +36,8 @@ export function mission(state:Progress,hero:Hero,partner:Hero|undefined,mode:Mod
     next=x+(elite?270:wave%2?210:78)
     wave++
   }
+  const interval={Historia:180,Arcade:112,Pesadilla:72}
+  addHorde(game,stage===1?940:320,boss.home-320,interval[mode])
   setDifficulty(game,mode)
   return game
 }
