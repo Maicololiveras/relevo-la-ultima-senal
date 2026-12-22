@@ -1,4 +1,6 @@
-# RELEVO: La última señal · 0.5.2
+# RELEVO: La última señal · desarrollo 2D
+
+La descarga pública sigue en **0.5.2**. Las novedades de controles, puestos, calabozos, equipo y voces descritas abajo corresponden a la compilación local, no al ZIP publicado.
 
 **Para jugar**, descargá **RELEVO-0.5.2-web.zip** desde [GitHub Releases](https://github.com/Maicololiveras/relevo-la-ultima-senal/releases). No elijas «Source code»: el ZIP web ya está compilado y trae `index.html` en la raíz.
 
@@ -54,7 +56,7 @@ Cada misión suma patrullas de cuatro familias híbridas y dos minijefes. Los co
 
 Vencé al jefe y entrá en la salida para pasar de misión. La gravedad disminuye en órbita. Podés saltar cada presentación con Enter. Cada nueva misión empieza con tres vidas. Reiniciar vuelve al comienzo de la misión, no al principio de la campaña.
 
-**Continuar:** se guarda el comienzo de la misión más avanzada por dificultad, con puntos, rescates y estado de la señal. Para volver a jugar desde el inicio sin perder tu avance, alterná «Continuar» y «Desde el inicio». Los checkpoints y las frutas no se conservan al recargar. Sin almacenamiento disponible, el avance solo dura en la pestaña.
+**Continuar:** cada dificultad conserva el último puesto de campaña y puestos separados para operaciones e interiores. Para recuperar un interior, entrá al sector y abrí Pausa. Se reconstruye el puesto con el progreso guardado, no el instante exacto de salida ni los proyectiles. Las frutas activas se reinician. «Desde el inicio» permite repetir sin borrar el sector más avanzado. Las escenas vistas o saltadas no vuelven a iniciarse automáticamente, incluso si cambiás la dificultad. El tráiler sigue disponible. Sin almacenamiento disponible, el avance solo dura en la pestaña.
 
 ## Controles
 
@@ -71,11 +73,13 @@ El cooperativo es local: comparten vidas, créditos de la partida, poderes y obj
 
 **Pausa:** si cambiás de pestaña, la ventana pierde el foco o abrís Controles o Logros, la partida se detiene y suelta las teclas para proteger al personaje. El menú indica la causa. Para seguir, pulsá Esc, Start o Continuar. La partida no se reanuda sola.
 
-**Ratón (J1):** apuntá sobre el escenario y mantené el clic derecho. La mira usa la más cercana de ocho direcciones, no seguimiento automático. En pantalla dividida apuntá dentro de la mitad izquierda. El teclado sigue funcionando en paralelo.
+**Ratón (J1):** apuntá sobre el escenario y mantené el clic derecho. La trayectoria central apunta al cursor en cualquier ángulo. El Abanico conserva la dispersión. En pantalla dividida apuntá dentro de la mitad izquierda. El teclado sigue funcionando en paralelo.
+
+**Movimiento:** tocá S dos veces rápidamente en el suelo para rodar hacia delante. Saltá con Espacio y volvé a pulsarlo en el aire para el segundo salto. También funcionan dos pulsaciones de agacharse o saltar en los demás controles.
 
 **Volumen:** ajustá General, Música, Efectos, Voces y Tráiler de 0 a 100 %. General multiplica los otros niveles. Silenciar conserva la mezcla. Abrir el mezclador en partida pausa el combate. Los valores se guardan en este navegador.
 
-El HUD indica los rescates de la misión. Las llamadas de inicio, rescate y victoria usan síntesis de voz local en español si está disponible, con preferencia por voces latinoamericanas. Silenciar también desactiva estas llamadas.
+El HUD indica los rescates de la misión. Las llamadas usan 92 clips locales generados con Microsoft Edge Read Aloud: Salomé para Brasa, Dalia para Tiza, Jorge para Muro y Gonzalo para Maix. Si falla un clip se intenta la síntesis española del dispositivo. Silenciar también desactiva estas llamadas.
 
 Start pausa y reanuda; B permite volver desde la pausa, el resultado o un diálogo. En dúo el primer mando controla a J2 y el segundo a J1. En el HUD, ⚠ indica herida, ◆ escudo temporal, » velocidad y ◇ la defensa frontal de Muro. Si el teclado omite combinaciones probá el preset alternativo (IJKL, W y H) o un mando. Evitá asignar a J1 las teclas reservadas para J2 si van a compartir teclado. Los mandos superpuestos aparecen solo cuando el puntero principal es táctil, no por achicar la ventana de PC. En móvil, mové la palanca izquierda hasta el borde para correr o hacia abajo para agacharte. La derecha apunta y dispara. Para un segundo jugador necesitás teclado o mando.
 
@@ -113,11 +117,15 @@ Ejecutá el comando de servidor de tu sistema desde la carpeta `dist/` y abrí l
 
 Desarrollo asistido por **GPT-6.3 Astra** (`gpt-6.3-astra`, proveedor OpenAI Codex) en Gentle Shell. Se usó para implementar y revisar código, preparar recursos y automatizar pruebas. El juego no llama a un modelo de IA durante la partida: la simulación y las decisiones de los enemigos se ejecutan localmente en TypeScript y Canvas 2D. Los retratos son SVG y las animaciones usan hojas PNG. La segunda escena del prólogo incluye una toma en primera persona de 11 segundos, con la mezcla de volumen del tráiler. Con movimiento reducido se muestra la ilustración fija. El tráiler combina cinemáticas y capturas del motor.
 
-Música: diez temas de misión y cuatro temas de jefe en `artifacts/audio/`. El Nido conserva el tema de Gentle Stream, chiptune 120 BPM, seed 7319, 16 compases. Efectos y rugidos sintetizados con Web Audio; las 80 líneas tácticas usan la voz española local cuando está disponible. Las cinemáticas son tomas de Blender con animación de cámara y efectos en posproducción.
+Música: diez temas de misión y cuatro temas de jefe en `artifacts/audio/`. El Nido conserva el tema de Gentle Stream, chiptune 120 BPM, seed 7319, 16 compases. Efectos y rugidos sintetizados con Web Audio; las 80 líneas tácticas forman parte del catálogo de grabaciones. Las cinemáticas son tomas de Blender con animación de cámara y efectos en posproducción.
 
 `tests/traversal.test.mjs` recorre las diez misiones con entradas simuladas, sin editar el mapa, la posición ni la salud.
 
 ## El mapa y la Forja
+
+Desde **Pausa** en cada sector principal elegí subnivel A o B. Volvé al sector para retomar la partida suspendida. Evitá el ácido y anticipá los refuerzos variables. Podés repetir sectores desde el mapa. Para revelar **El Sol Hueco** en el menú, ganá las 10 principales, las 20 secundarias del mapa y los 20 interiores en la misma dificultad.
+
+La primera baja y luego una de cada tres sueltan una moneda. Recogela con cualquiera de los jugadores: vale un crédito, o dos en los interiores y el Nido. La Forja muestra la pieza equipada, el cambio al sustituirla y el siguiente rango. Cada rango individual cuesta **1 crédito** y suma **5 %** de la base, hasta cuatro rangos (+20 %). Las armas mejoran el daño por proyectil, la ropa la velocidad y las armaduras el tiempo de protección tras un golpe. El color no cambia las estadísticas. Las mejoras generales son independientes.
 
 Abrí **Mapa de misiones** en el menú principal. Cada sector alcanzado habilita dos operaciones: A (accesible, rescatar a dos civiles) e I (intensa, eliminar dos élites). Volvé a la salida para completar el encargo. El mapa registra el avance de cada dificultad sin alterar tus rescates de campaña.
 
