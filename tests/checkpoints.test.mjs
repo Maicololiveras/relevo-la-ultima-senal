@@ -1,0 +1,162 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mission, progress} from '../src/campaign.ts'
+import {createCheckpoints} from '../src/checkpoints.ts'
+import {step, objectiveMet} from '../src/game.ts'
+import {operation} from '../src/operations.ts'
+import {interior} from '../src/interiors.ts'
+
+const mode='Arcade', entry=progress()
+const start=()=>mission(entry,'Brasa','Tiza',mode)
+function storage() {
+  const data=new Map()
+  return {data,getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)}
+}
+function touch(g,item) {
+  g.player.x=item.x; g.player.y=item.y+10
+  step(g,{left:false,right:false,weapon:-1})
+}
+const posts=g=>g.items.filter(i=>i.kind==='checkpoint')
+
+test('reload resumes a team without replaying rescues, pickups, patrols or ambushes',()=>{
+  const disk=storage(), saves=createCheckpoints(disk), g=start()
+  assert.equal(saves.save(g,mode,entry),false)
+  const life=g.items.find(i=>i.kind==='life'), rescue=g.items.find(i=>i.kind==='rescue')
+  touch(g,life); touch(g,rescue)
+  g.enemies.shift(); g.reinforcements.shift()
+  touch(g,posts(g)[2])
+  assert.equal(saves.save(g,mode,entry),true)
+  const reload=createCheckpoints(disk), next=start()
+  next.gear.power=2
+  assert.deepEqual(reload.latest(mode,0),{stage:1,checkpoint:1450,hero:'Brasa',partner:'Tiza'})
+  assert.equal(reload.latest('Historia',0),undefined)
+  assert.equal(reload.restore(next,mode,entry),true)
+  assert.equal(next.gear.power,2)
+  assert.equal(next.player.x,1450)
+  assert.ok(next.player.invuln && next.partner.player.invuln)
+  assert.ok(Math.abs(next.partner.player.x-1450)<=24)
+  assert.deepEqual(next.events,[])
+  assert.deepEqual(next.enemies.map(e=>e.home),g.enemies.map(e=>e.home))
+  assert.deepEqual(next.reinforcements,g.reinforcements)
+  touch(next,rescue); touch(next,life)
+  assert.deepEqual([next.score,next.saved,next.lives],[300,1,4])
+  touch(g,posts(g)[0]); assert.equal(reload.save(g,mode,entry),false)
+  assert.equal(createCheckpoints(disk).latest(mode,0).checkpoint,1450)
+  reload.clear(mode,0)
+  assert.equal(createCheckpoints(disk).latest(mode,0),undefined)
+})
+
+test('campaign requires the exact initial progress and preserves prior rescues and signal',()=>{
+  const saves=createCheckpoints(undefined), state={stage:2,score:500,saved:2,signal:true}
+  const fresh=e=>mission(e,'Maix',undefined,mode)
+  const g=fresh(state); touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,state))
+  for(const change of [{stage:3},{score:0},{saved:1},{signal:false}]) {
+    const other={...state,...change}, target=fresh(other)
+    assert.equal(saves.restore(target,mode,other),false)
+    assert.deepEqual(target,fresh(other))
+  }
+  const next=fresh(state)
+  assert.ok(saves.restore(next,mode,state))
+  assert.deepEqual([next.signal,next.saved,next.score],[true,2,500])
+})
+
+test('operation slots retain rescues and slain elites independently of main progression',()=>{
+  const disk=storage(), saves=createCheckpoints(disk), side=id=>operation(id,'Muro',undefined,mode)
+  const rescue=side(1), assault=side(2)
+  touch(rescue,rescue.items.find(i=>i.kind==='rescue'))
+  assault.enemies=assault.enemies.filter(e=>!(e.special>=15 && e.special<=17))
+  for(const g of [rescue,assault]) { touch(g,posts(g)[1]); assert.ok(saves.save(g,mode,entry)) }
+  const later={...entry,stage:3,saved:4}, reload=createCheckpoints(disk)
+  const a=side(1), b=side(2)
+  assert.ok(reload.restore(a,mode,later)); assert.equal(a.saved,1)
+  reload.clear(mode,1); assert.equal(reload.latest(mode,1),undefined)
+  assert.ok(reload.restore(b,mode,later)); assert.ok(objectiveMet(b,2))
+  assert.equal(reload.latest(mode,0),undefined)
+})
+
+test('both teammates spawn on clear ground at every post',()=>{
+  for(let id=1;id<=20;id++) {
+    const state={...entry,stage:Math.ceil(id/2)}
+    const routes=[()=>operation(id,'Tiza','Muro',mode)]
+    if(id%2) routes.push(()=>mission(state,'Tiza','Muro',mode))
+    for(const fresh of routes) {
+      const saves=createCheckpoints(undefined), g=fresh()
+      for(const post of posts(g)) {
+        post.active=true; g.checkpoint=post.x
+        assert.ok(saves.save(g,mode,state))
+        const next=fresh(); assert.ok(saves.restore(next,mode,state))
+        for(const {player:p} of [next,next.partner]) {
+          const under=s=>s.kind==='solid' && p.x+6>s.x && p.x-6<s.x+s.w
+          assert.ok(next.solids.some(s=>under(s) && s.y===p.y))
+          assert.ok(!next.solids.some(s=>under(s) && s.y<p.y && s.y+s.h>p.y-22),`${g.scene}: ${p.x}`)
+        }
+      }
+    }
+  }
+})
+
+test('denied and full storage retain the farthest post and honor session clears',()=>{
+  const fail=()=>{throw Error('denied')}
+  for(const disk of [undefined,{getItem:fail,setItem:fail,removeItem:fail},storage()]) {
+    const saves=createCheckpoints(disk), g=start()
+    touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
+    if(disk) { disk.setItem=fail; disk.removeItem=fail }
+    touch(g,posts(g)[1]); assert.ok(saves.save(g,mode,entry))
+    const next=start(); assert.ok(saves.restore(next,mode,entry)); assert.equal(next.checkpoint,754)
+    saves.clear(mode,0); assert.equal(saves.latest(mode,0),undefined)
+  }
+})
+
+test('interiors use independent slots, validate their sector and survive campaign advancement',()=>{
+  const disk=storage(), saves=createCheckpoints(disk)
+  const fresh=id=>interior(id,'Muro',undefined,mode)
+  for(const g of [start(),operation(1,'Muro',undefined,mode)]) {
+    touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
+  }
+  for(let id=1;id<=20;id++) {
+    const g=fresh(id); touch(g,posts(g)[1]); assert.ok(saves.save(g,mode,entry,id))
+  }
+  const reload=createCheckpoints(disk), later={...entry,stage:10}
+  for(let id=1;id<=20;id++) {
+    const next=fresh(id)
+    assert.equal(reload.isPersistent(mode,0,id),true)
+    assert.ok(reload.restore(next,mode,later,id))
+    assert.equal(next.checkpoint,posts(next)[1].x)
+    assert.equal(reload.latest(mode,0,id).stage,Math.ceil(id/2))
+  }
+  const wrong=fresh(3); touch(wrong,posts(wrong)[0])
+  assert.equal(reload.save(wrong,mode,later,1),false)
+  assert.equal(reload.restore(wrong,mode,later,1),false)
+  assert.equal(reload.save(wrong,mode,later,21),false)
+  reload.clear(mode,0,1)
+  assert.equal(createCheckpoints(disk).latest(mode,0,1),undefined)
+  assert.equal(reload.latest(mode,0,1),undefined)
+  assert.ok(reload.latest(mode,0,2)); assert.ok(reload.latest(mode,0)); assert.ok(reload.latest(mode,1))
+})
+
+test('persistence describes the newest save, not an older disk copy; armor stays spent',()=>{
+  const disk=storage(), saves=createCheckpoints(disk), g=start()
+  assert.equal(saves.isPersistent(mode,0),false)
+  g.gear.armor=1; touch(g,posts(g)[0]); assert.ok(saves.save(g,mode,entry))
+  assert.equal(saves.isPersistent(mode,0),true)
+  const next=start(); next.gear.armor=3
+  assert.ok(createCheckpoints(disk).restore(next,mode,entry)); assert.equal(next.gear.armor,1)
+  disk.setItem=()=>{throw Error('quota')}
+  g.gear.armor=0; touch(g,posts(g)[1]); assert.ok(saves.save(g,mode,entry))
+  assert.equal(saves.isPersistent(mode,0),false)
+  const fallback=start(); fallback.gear.armor=3
+  assert.ok(saves.restore(fallback,mode,entry)); assert.equal(fallback.gear.armor,0)
+  saves.clear(mode,0); assert.equal(saves.isPersistent(mode,0),false)
+})
+
+test('invalid storage cannot mutate a fresh game or supply a menu entry',()=>{
+  const disk=storage(), g=start(); touch(g,posts(g)[0]); assert.ok(createCheckpoints(disk).save(g,mode,entry))
+  const [[key,raw]]=disk.data
+  for(const value of ['{','null',...[{checkpoint:999},{hero:'unknown'},{lives:0},{score:-1},{saved:20},{stage:11},{operation:2}].map(p=>JSON.stringify({...JSON.parse(raw),...p}))]) {
+    disk.setItem(key,value)
+    const saves=createCheckpoints(disk), next=start()
+    assert.equal(saves.latest(mode,0),undefined)
+    assert.equal(saves.restore(next,mode,entry),false)
+    assert.deepEqual(next,start())
+  }
+})

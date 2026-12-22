@@ -5,6 +5,8 @@ import { openMap } from './atlas.ts';
 import { available, completed, complete } from './routes.ts';
 import { operation } from './operations.ts';
 import { stories } from './stories.ts';
+import { createSeen } from './seen.ts';
+import { createCheckpoints } from './checkpoints.ts';
 import { progress, mission, load, save } from './campaign.ts';
 import { radioLine } from './radio.ts';
 import { bossNames } from './bosses.ts';
@@ -27,7 +29,16 @@ import { Pads } from './pads.ts';
 import { Awards, radioCat } from './awards.ts';
 const wardrobe = new Wardrobe();
 let fruits = new FruitPowers();
+let storage: Storage | undefined;
 let difficulty: keyof typeof modes = 'Arcade';
+try {
+  storage = localStorage;
+  const last = storage.getItem('relevo.difficulty');
+  if (last === 'Historia' || last === 'Pesadilla') difficulty = last;
+} catch { /* Private browsing may deny storage. */ }
+const seen = createSeen(storage);
+const posts = createCheckpoints(storage);
+let replay = false;
 
 const canvas = document.querySelector('canvas')!;
 const ctx = canvas.getContext('2d')!;
@@ -122,6 +133,7 @@ function atlas() {
   openMap(route.stage,done,difficulty,(stage,id)=>{
     if (id ? !available(id,route.stage) || Math.ceil(id/2)!==stage : stage!==route.stage) return;
     entry=route;
+    replay=false;
     game.operation=id;
     start();
   });
@@ -134,7 +146,17 @@ function paint(card: HTMLElement, name: typeof agents[number]) {
 }
 
 function mainMenu() {
-  if (mode !== 'select') entry = savedRoute();
+  if (mode !== 'select') {
+    entry = savedRoute();
+    replay = false;
+  }
+  if (mode === 'loading') {
+    const team = posts.latest(difficulty,0);
+    if (team?.stage === entry.stage) {
+      selected = agents.indexOf(team.hero);
+      second = team.partner ? agents.indexOf(team.partner) : -1;
+    }
+  }
   mode = 'main';
   el('watch').hidden = false;
   camera = kick = 0;
@@ -156,24 +178,30 @@ function mainMenu() {
 
   const options = document.createElement('div');
   options.className = 'commands';
+  const launch = button('Iniciar juego', () => start(), 'primary');
   const route = button('', () => {
-    entry = entry.stage === 1 ? savedRoute() : progress();
+    replay = !replay;
+    entry = replay ? progress() : savedRoute();
     showRoute();
   });
   function showRoute() {
     summary.textContent = `Sector ${entry.stage}/10 · ${entry.saved}/20 rescates · ${sideProgress().length}/20 secundarias`;
-    route.hidden = savedRoute().stage === 1;
-    route.textContent = entry.stage === 1 ? 'Desde el inicio ›' : 'Continuar · ' + entry.stage + '/10 ›';
+    const saved = savedRoute();
+    const post = posts.latest(difficulty,0);
+    const hasPost = post?.stage === saved.stage;
+    route.hidden = saved.stage === 1 && !hasPost;
+    route.textContent = replay ? 'Usar partida guardada ›' : 'Desde el inicio ›';
+    launch.textContent = !replay && hasPost ? 'Continuar partida' : 'Iniciar juego';
   }
   showRoute();
   const difficultyButton = button(`Dificultad: ${difficulty} ›`, () => {
     const list = Object.keys(modes) as (keyof typeof modes)[];
     difficulty = list[(list.indexOf(difficulty) + 1) % list.length];
+    replay = false;
     entry = savedRoute();
     showRoute();
     difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
   });
-  const launch = button('Iniciar juego', start, 'primary');
   options.append(launch, button('Elegir personaje', selector), button('Mapa de misiones', atlas),
     button('Forja', () => openForge(wardrobe)), difficultyButton, route);
   panel.append(options, hero, summary);
@@ -244,6 +272,8 @@ function start() {
   game = game.operation ? operation(game.operation,agents[selected],agents[second],difficulty)
     : mission(entry, agents[selected], agents[second], difficulty);
   game.gear=loadout(wardrobe);
+  try { storage?.setItem('relevo.difficulty',difficulty); } catch { /* Session only. */ }
+  const restored = mode === 'main' && !replay && posts.restore(game,difficulty,entry);
   el('touch').querySelector('button.touch-skill')!.textContent = game.hero === 'Maix' ? 'Demonio' : 'Impulso »';
   panel.className = '';
   if (game.partner) setHeroSheet(game.partner.hero, wardrobe.sheet(game.partner.hero, getHeroSheet(game.partner.hero)));
@@ -251,7 +281,9 @@ function start() {
   fruits = new FruitPowers();
   showRescues();
   music.src = 'artifacts/audio/' + String(game.stage).padStart(2,'0') + '.mp3';
-  camera = kick = 0;
+  kick = 0;
+  camera = Math.max(0,Math.min(game.width-canvas.width,game.player.x-144));
+  if (restored) notify('Partida recuperada · Puesto ' + postNumber());
   sound.unlock();
   if (mode === 'main' || mode === 'play' || mode === 'cinema') introduction();
   else resume();
@@ -273,7 +305,7 @@ function introduction(rescued?:ReturnType<typeof processRescues>) {
   if(scene) {
     music.pause();
     panel.replaceChildren();
-    recall(scene,sound.muted?0:movie.volume,()=>{
+    seen.play(scene.file,finish=>recall(scene,sound.muted?0:movie.volume,finish),()=>{
       if(!rescued) return present();
       if(game.ending==='Etapa superada') start();
       else complete();
@@ -295,12 +327,12 @@ function showIntro(complete:()=>void) {
   } else if (!game.secret && game.stage===1) {
     panel.replaceChildren();
     music.pause();
-    rewind(()=>{
+    seen.play('rewind',finish=>rewind(finish,sound.muted?0:movie.volume),()=>{
       if (!sound.muted) void music.play().catch(()=>{});
-      prologue(panel,false,complete);
-    },sound.muted?0:movie.volume);
-  } else if (game.secret) prologue(panel,true,complete);
-  else briefing(panel, game.stage, complete);
+      seen.play('anden',finish=>prologue(panel,false,finish),complete);
+    });
+  } else if (game.secret) seen.play('nido',finish=>prologue(panel,true,finish),complete);
+  else seen.play('briefing:'+game.stage,finish=>briefing(panel,game.stage,finish),complete);
 }
 
 function resume() {
@@ -336,12 +368,14 @@ function finish() {
     const id=game.operation;
     const won=game.ending==='Operación completada';
     const side=stories[id-1];
+    if (won) posts.clear(difficulty,id);
     const credits=won ? clearSide(id) : 0;
     overlay(game.ending,won ? side.ending+(credits?' · +'+credits+' créditos':'') : side.objective);
     panel.append(button('Mapa de misiones',()=>{mainMenu();atlas()},'primary'),button('Reintentar',start),button('Menú principal',mainMenu));
     panel.querySelector('button')!.focus();
     return;
   }
+  if (game.events.includes('win') && !replay) posts.clear(difficulty,0);
   awards.record(game.ending);
   const credits=game.events.includes('win') ? reward(wardrobe,difficulty+':main:'+game.stage,6) : 0;
   overlay(game.ending, `${epilogue(game.ending)} ${game.hero} · ${game.saved}/20 rescates · ${game.score} puntos`+(credits?' · +'+credits+' créditos':''));
@@ -481,6 +515,10 @@ function savedRoute() {
   try { return load(localStorage, difficulty); } catch { return progress(); }
 }
 
+function postNumber() {
+  return game.items.filter(i=>i.kind==='checkpoint' && i.x<=game.checkpoint).length;
+}
+
 const advance = clock(() => {
   if (mode !== 'play') return;
   const scene = game.scene;
@@ -490,18 +528,27 @@ const advance = clock(() => {
   if (mode !== 'play') return;
   fruits.before(game, input.power || partner.power);
   const previousSaved=game.saved;
+  const previousPost=game.checkpoint;
   step(game, input, partner);
   fruits.after(game);
   for (const e of game.events) {
     if (awards.record(e)) notify(e === 'break' ? '★ Demolición' : '★ Bajo el andén');
   }
   const rescued=processRescues(game,previousSaved,wardrobe);
+  if (previousPost!==game.checkpoint && !game.secret && !replay && !game.ending) {
+    if (posts.save(game,difficulty,entry)) {
+      const label = posts.isPersistent(difficulty,game.operation) ? 'Guardado' : 'Solo en esta pestaña';
+      notify(label+' · Puesto '+postNumber());
+    }
+  }
   if (game.events.includes('pickup')) showRescues(true);
   if (game.ending === 'Etapa superada') {
     const credits=reward(wardrobe,difficulty+':main:'+game.stage,6);
     entry = progress(game);
     let persistent = true;
-    if (entry.stage >= savedRoute().stage) {
+    if (entry.stage > savedRoute().stage) {
+      replay = false;
+      posts.clear(difficulty,0);
       session.set(difficulty, entry);
       try { save(localStorage, difficulty, entry); } catch { persistent = false; }
     }
