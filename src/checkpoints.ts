@@ -1,4 +1,4 @@
-import {better, load, mission, parse, progress, save as saveCampaign, type Progress} from './campaign.ts'
+import {better, load, mission, newest, parse, progress, save as saveCampaign, type Progress} from './campaign.ts'
 import type {modes} from './difficulty.ts'
 import type {Game, Hero} from './game.ts'
 import {stageNames, type Item} from './levels.ts'
@@ -51,28 +51,40 @@ function valid(s:Snapshot,mode:Mode,id:number,interior:number,base?:Game) {
   return reached && rescues===s.saved && count(s.lives,lives) && s.lives>0
 }
 
+function ahead(a:Snapshot,b:Snapshot) {
+  if(a.stage!==b.stage) return a.stage>b.stage
+  if(!same(a.entry,b.entry)) return better(a.entry,b.entry)
+  return better(a,b) || (!better(b,a) && a.checkpoint>b.checkpoint)
+}
+
 export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'removeItem'>|undefined) {
   // Last known copies: used when the disk refused the write or stops being readable.
-  // Null masks a stale record if removeItem was denied.
-  const session=new Map<string,{snapshot:Snapshot,persistent:boolean}|null>()
+  const session=new Map<string,{snapshot:Snapshot,persistent:boolean}>()
+  // Retired records the disk would not drop. A different record is another tab's, so it counts.
+  const retired=new Map<string,string|undefined>()
+  function hide(slot:string) {
+    let raw:string|undefined
+    try { raw=storage?.getItem(slot) ?? undefined } catch { /* Hide whatever is there. */ }
+    retired.set(slot,raw)
+    session.delete(slot)
+  }
   function read(mode:Mode,id:number,interior:number) {
-    const slot=key(mode,id,interior)
-    const copy=session.get(slot)
-    if(copy===null) return
-    if(copy && !copy.persistent) return copy
+    const slot=key(mode,id,interior), copy=session.get(slot)
     let raw:string|null
     try { raw=storage?.getItem(slot) ?? null } catch {
       return copy && {snapshot:copy.snapshot,persistent:false}
     }
-    try {
-      const s:Snapshot=JSON.parse(raw ?? 'null')
-      if(valid(s,mode,id,interior)) {
-        const found={snapshot:s,persistent:true}
-        session.set(slot,found)
-        return found
-      }
+    let disk:Snapshot|undefined
+    if(raw!==null && !(retired.has(slot) && [raw,undefined].includes(retired.get(slot)))) try {
+      const s:Snapshot=JSON.parse(raw)
+      if(valid(s,mode,id,interior)) disk=s
     } catch { /* Malformed JSON. */ }
-    session.delete(slot)
+    // A pending copy yields once another tab has stored something further along.
+    if(copy && !copy.persistent && !(disk && ahead(disk,copy.snapshot))) return copy
+    if(!disk) { session.delete(slot); return }
+    const found={snapshot:disk,persistent:true}
+    session.set(slot,found)
+    return found
   }
   function save(g:Game,mode:Mode,entry:Progress,interior=0):boolean {
     const {stage,operation:id,checkpoint,hero,score,saved,signal,lives}=g
@@ -103,6 +115,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
       persistent=true
     } catch { /* Session only. */ }
     session.set(slot,{snapshot:s,persistent})
+    if(persistent) retired.delete(slot)
     return true
   }
   function restore(g:Game,mode:Mode,entry:Progress,interior=0):boolean {
@@ -128,8 +141,8 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   }
   function clear(mode:Mode,id:number,interior=0) {
     const slot=key(mode,id,interior)
-    session.set(slot,null)
-    try { storage?.removeItem(slot); session.delete(slot) } catch { /* Session only. */ }
+    hide(slot)
+    try { storage?.removeItem(slot); retired.delete(slot) } catch { /* Session only. */ }
   }
   function isPersistent(mode:Mode,id:number,interior=0):boolean {
     return read(mode,id,interior)?.persistent ?? false
@@ -160,7 +173,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
   // The campaign was won: retire its post. If nothing can be written, hide it from
   // this tab but leave the disk alone, since the post may hold the only campaign entry.
   function finish(mode:Mode,entry:Progress) {
-    if(!advance(mode,entry)) session.set(key(mode,0,0),null)
+    if(!advance(mode,entry)) hide(key(mode,0,0))
   }
   // The post records the campaign entry it belongs to, which outlives a refused campaign write.
   function campaign(mode:Mode):Progress {
@@ -169,7 +182,7 @@ export function createCheckpoints(storage:Pick<Storage,'getItem'|'setItem'|'remo
     try {
       const record=JSON.parse(storage.getItem(key(mode,0,0)) ?? 'null')
       const entry=record?.pending===true || valid(record,mode,0,0) ? parse(record.entry) : undefined
-      if(entry && (entry.stage>disk.stage || (entry.stage===disk.stage && !better(disk,entry)))) return entry
+      if(entry) return newest({entry,persistent:false},disk)
     } catch { /* Unavailable storage or malformed JSON. */ }
     return disk
   }

@@ -240,9 +240,11 @@ test('advancing with full storage replaces the post in one write and keeps the c
   assert.deepEqual(load(plenty.disk,mode),next); assert.equal(plenty.disk.data.size,1)
 
   const {disk,saves}=setup(), write=disk.setItem
-  disk.removeItem=()=>assert.fail('nothing may be deleted before it is replaced')
+  let removals=0
+  disk.removeItem=()=>{removals++}
   fill(disk)
   assert.equal(saves.advance(mode,next),true)
+  assert.equal(removals,0)
   const reload=createCheckpoints(disk)
   assert.deepEqual(reload.campaign(mode),next)
   assert.equal(reload.canResume(mode,next),false)
@@ -319,4 +321,26 @@ test('a stale post that could not be removed never outranks a better campaign',(
   disk.removeItem=()=>{throw Error('denied')}
   assert.ok(saves.advance(mode,improved))
   assert.deepEqual(createCheckpoints(disk).campaign(mode),improved)
+})
+
+test('a pending copy yields to a better post stored later by another tab',()=>{
+  const saved={stage:3,score:900,saved:2,signal:false}, fresh=()=>mission(saved,'Maix',undefined,mode)
+  const disk=storage(), a=createCheckpoints(disk), b=createCheckpoints(disk), write=disk.setItem
+  const g=fresh(); touch(g,posts(g)[0])
+  disk.setItem=full; assert.ok(a.save(g,mode,saved)); assert.equal(a.isPersistent(mode,0),false)
+  disk.setItem=write
+  const h=fresh(); for(const i of h.items) if(i.kind==='rescue') touch(h,i)
+  touch(h,posts(h)[1]); assert.ok(b.save(h,mode,saved)); assert.equal(h.saved,4)
+  assert.equal(a.resumable(mode,saved).saved,4)
+  assert.equal(rejoin({...saved,saved:3},saved,a.resumable(mode,saved)).store,false)
+  assert.equal(a.isPersistent(mode,0),true)
+})
+
+test('a retired post stays hidden but one stored afterwards by another tab does not',()=>{
+  const disk=storage(), a=createCheckpoints(disk), g=start()
+  touch(g,posts(g)[0]); assert.ok(a.save(g,mode,entry))
+  disk.removeItem=()=>{throw Error('denied')}
+  a.clear(mode,0); assert.equal(a.latest(mode,0),undefined)
+  const h=start(); touch(h,posts(h)[1]); assert.ok(createCheckpoints(disk).save(h,mode,entry))
+  assert.equal(a.latest(mode,0).checkpoint,posts(h)[1].x)
 })
