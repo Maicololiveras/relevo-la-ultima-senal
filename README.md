@@ -2,7 +2,7 @@
 
 ## [▶ Jugar ahora en el navegador](https://maicololiveras.github.io/relevo-la-ultima-senal/)
 
-Sin descargas ni instalación. La partida se guarda en ese navegador; la que tengas en `127.0.0.1` con el ZIP no se traslada.
+Sin descargas ni instalación. En el celular se juega en vertical u horizontal: tocá **⟳** para girar o usar la pantalla completa. La partida se guarda en ese navegador; la que tengas en `127.0.0.1` con el ZIP no se traslada.
 
 El ZIP de 0.5.2 se reemplazó el 22 de diciembre de 2026. Si lo descargaste antes, bajalo de nuevo para tener los puestos de control, los subniveles, El Sol Hueco, la Forja por piezas, las monedas y las voces grabadas.
 

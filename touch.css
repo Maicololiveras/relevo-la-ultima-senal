@@ -4,93 +4,122 @@
   body { grid-template-columns: minmax(0, 1fr) }
   main { max-width: 100% }
   main:has(#touch:not([hidden])) footer { display: none }
-  #hud, #hint { font-size: max(10px, 1.8cqw); gap: 1px; line-height: 1.1 }
+  .screen { touch-action: manipulation }
+
+  /* Edge to edge while playing. */
+  body.playing { overflow: hidden; overscroll-behavior: none }
+  body.playing :is(header, footer) { display: none }
+  .screen[data-layout] {
+    position: fixed; z-index: 2; inset: 0; margin: 0; min-height: 0; background: #03060f;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .screen[data-layout] > canvas { height: 100%; min-height: 0; object-fit: contain; touch-action: none; outline: none }
+  .screen[data-layout=wide] { grid-template-rows: minmax(0, 1fr) }
+  .screen[data-layout] #panel { position: absolute; inset: 0; overflow: auto; align-content: safe center }
+  .screen[data-layout] #panel:not(.cinema) { gap: 4px; padding-inline: max(16px, env(safe-area-inset-left)) }
+  .screen[data-layout=wide] #panel:not(.cinema) { grid-template-columns: 1fr 1fr }
+  .screen[data-layout=wide] #panel:not(.cinema) > :is(h2, p) { grid-column: 1 / -1 }
+  .screen[data-layout=wide] #hud { padding-inline: max(14px, env(safe-area-inset-left)) calc(118px + env(safe-area-inset-right)) }
+  .screen[data-layout] .br-scene canvas { object-fit: contain }
+  /* An upright phone with locked rotation can still play sideways. */
+  .screen.turned { inset: 0 auto auto 0; width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); padding: 0 }
+
+  .screen[data-layout=tall] { grid-template-rows: auto minmax(0, 1fr); align-content: start }
+  .screen[data-layout=tall] > canvas { height: auto; aspect-ratio: 16 / 9 }
+  .screen[data-layout=tall] :is(#hud, #hint, #notice, #banner) { margin-top: env(safe-area-inset-top) }
+  .screen[data-layout=tall] #notice { top: 8cqw; width: max-content; max-width: 92% }
+  .screen[data-layout=tall] #banner { top: 15cqw }
+  .screen[data-layout=tall] #hint { top: 47cqw; bottom: auto }
+
+  #hud { font-size: max(11px, 1.7cqw); line-height: 1.15 }
   #points { margin-left: auto }
   #hint { bottom: auto; top: 18%; max-width: 64%; background: #050c15ad }
+  #notice { font-size: clamp(12px, 1.8cqw, 18px) }
 
   /* Keep only the actual targets interactive, not the transparent playfield. */
   #touch:not([hidden]) {
-    --stick: clamp(66px, 15cqw, 116px);
-    --action: clamp(44px, 8cqw, 66px);
-    --edge: 2cqw;
-    display: block;
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
+    --stick: clamp(112px, 19cqw, 176px);
+    --action: clamp(54px, 8.6cqw, 78px);
+    --edge: 2.2cqw;
+    --left: max(var(--edge), env(safe-area-inset-left));
+    --right: max(var(--edge), env(safe-area-inset-right));
+    display: block; position: absolute; inset: 0; pointer-events: none;
+    bottom: max(6px, env(safe-area-inset-bottom));
   }
+  .screen[data-layout=tall] #touch { top: calc(57cqw + env(safe-area-inset-top)); --stick: 37cqw; --action: 18cqw; --edge: 4cqw }
   #touch button {
-    pointer-events: auto;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
+    pointer-events: auto; touch-action: none;
     -webkit-tap-highlight-color: transparent;
-    position: absolute;
-    width: var(--action);
-    height: var(--action);
-    bottom: var(--edge);
-    opacity: .4;
-    background: #03132294;
-    border: 1.5px solid #d5faff;
-    border-radius: 50%;
-    color: white;
-    font: 800 clamp(10px, 1.65cqw, 14px)/1 system-ui;
-    text-shadow: 0 1px 2px black;
-    padding: 0;
-    transition: opacity 90ms;
+    position: absolute; width: var(--action); height: var(--action); min-height: 0; padding: 2px;
+    display: grid; place-items: center; text-align: center; overflow-wrap: anywhere;
+    opacity: .72; background: #03132299; border: 1.5px solid #d5faff; border-radius: 50%;
+    color: white; font: 800 clamp(10px, calc(var(--action) * .185), 14px)/1.1 system-ui; text-shadow: 0 1px 2px black;
+    transition: opacity 90ms, transform 90ms;
   }
-  #touch button:hover { outline: none }
-  #touch button:focus-visible { outline: 2px solid var(--signal); opacity: .9 }
+  #touch button[hidden] { display: none }
+  #touch button:focus-visible { outline: 2px solid var(--signal) }
+  #touch button.off { opacity: .4; border-style: dashed }
+  #touch button.glow { border-color: #ffd86a; box-shadow: 0 0 0 3px #ffd86a40 }
   #touch :is(.touch-move, .touch-aim) {
-    width: var(--stick);
-    height: var(--stick);
+    width: var(--stick); height: var(--stick); bottom: 0;
     --radius: calc(var(--stick) * .205);
-    background: radial-gradient(circle, transparent 56%, #aefffd33 58%, transparent 61%), #06152442;
-    color: transparent;
-    text-shadow: none;
-    opacity: .34;
+    background: radial-gradient(circle, transparent 56%, #aefffd33 58%, transparent 61%), #06152466;
+    color: transparent; text-shadow: none; font-size: 0; opacity: .6;
   }
-  #touch .touch-move { left: var(--edge) }
-  #touch .touch-aim { right: var(--edge) }
+  #touch .touch-move { left: var(--left) }
+  #touch .touch-aim { right: var(--right) }
   #touch :is(.touch-move, .touch-aim)::before {
-    content: '◀　　　 ▶';
-    color: #dcfffa;
-    white-space: pre;
-    position: absolute;
-    left: 50%; top: 50%;
-    transform: translate(-50%,-50%);
-    font: bold calc(var(--stick) * .14)/2.25 monospace;
+    content: '◀　　　 ▶'; color: #dcfffa; white-space: pre; position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%,-50%); font: bold calc(var(--stick) * .14)/2.25 monospace;
   }
   #touch .touch-aim::before { content: '↑\A←　　　 →\A↓' }
   #touch :is(.touch-move, .touch-aim)::after {
-    content: '';
-    position: absolute;
-    width: calc(2 * var(--radius));
-    aspect-ratio: 1;
+    content: ''; position: absolute; width: calc(2 * var(--radius)); aspect-ratio: 1;
     left: clamp(var(--radius), var(--x, 50%), 100% - var(--radius));
     top: clamp(var(--radius), var(--y, 50%), 100% - var(--radius));
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: #b1fff0a8;
-    box-shadow: inset 0 0 0 2px #d6fffb;
-    pointer-events: none;
+    transform: translate(-50%, -50%); border-radius: 50%; background: #b1fff0a8;
+    box-shadow: inset 0 0 0 2px #d6fffb; pointer-events: none;
   }
-  #touch .touch-weapon { left: calc(var(--stick) + 2 * var(--edge)) }
-  #touch .touch-power { left: calc(var(--stick) + 2 * var(--edge) + var(--action) + 4px) }
-  #touch .touch-jump { right: calc(var(--stick) + 2 * var(--edge)); border-color: #80ffd6 }
-  #touch .touch-skill { right: calc(var(--stick) + 2 * var(--edge)); bottom: calc(var(--edge) + var(--action) + 5px); border-color: #ffe1a3 }
-  #touch button:active { opacity: .84 }
-}
-@media (max-width: 460px) {
-  #touch .touch-power { left: calc(var(--stick) + 2 * var(--edge)); bottom: calc(var(--edge) + var(--action) + 5px) }
-  #touch button:not(.touch-move, .touch-aim) { font-size: 9px }
+  /* Right thumb: jump next to the aim, then roll and skill. Left thumb: weapon and power. */
+  #touch .touch-jump { right: calc(var(--right) + var(--stick) + 8px); bottom: 0; border-color: #80ffd6 }
+  #touch .touch-down { right: calc(var(--right) + var(--stick) + var(--action) + 16px); bottom: 0 }
+  #touch .touch-skill { right: calc(var(--right) + var(--stick) + 8px); bottom: calc(var(--action) + 8px); border-color: #ffe1a3 }
+  #touch .touch-weapon { left: var(--left); bottom: calc(var(--stick) + 10px) }
+  #touch .touch-power { left: calc(var(--left) + var(--action) + 8px); bottom: calc(var(--stick) + 10px) }
+  #touch :is(.touch-pause, .touch-turn) { --action: 44px; top: 4px; font-size: 15px; border-color: #ffffff66 }
+  #touch .touch-pause { right: calc(var(--right)) }
+  #touch .touch-turn { right: calc(var(--right) + 50px); font-size: 20px }
+  .screen[data-layout=tall] #touch .touch-weapon { left: var(--left); bottom: calc(var(--stick) + 5cqw) }
+  .screen[data-layout=tall] #touch .touch-power { left: calc(var(--left) + var(--action) + 3cqw); bottom: calc(var(--stick) + 5cqw) }
+  .screen[data-layout=tall] #touch .touch-jump { right: var(--right); bottom: calc(var(--stick) + 5cqw) }
+  .screen[data-layout=tall] #touch .touch-down { right: calc(var(--right) + var(--action) + 3cqw); bottom: calc(var(--stick) + 5cqw) }
+  .screen[data-layout=tall] #touch .touch-skill { right: var(--right); bottom: calc(var(--stick) + var(--action) + 8cqw) }
+  .screen[data-layout=tall] #touch :is(.touch-pause, .touch-turn) { top: 2cqw }
+  .screen[data-layout=tall] #touch .touch-turn { width: auto; padding-inline: 14px; border-radius: 22px; grid-auto-flow: column; gap: 6px; border-color: #ffd86a }
+  .screen[data-layout=tall] #touch .touch-turn::after { content: 'Horizontal'; font-size: 13px }
+  #touch button:active { opacity: 1; transform: scale(.94) }
 }
 @media (max-height: 620px) and (max-width: 960px) {
   main { padding: 2px 0 }
-  main:has(#touch:not([hidden])) { width: min(98vw, calc((100svh - 54px) * 16 / 9)) }
   header { justify-content: center }
   h1 { display: none }
   .screen { margin: 5px 0 }
   nav button { padding: 6px 3px; font-size: 10px }
   .screen:has(.selector:not([hidden])) { min-height: 325px }
+}
+/* Every menu option in sight on a phone held sideways. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  main:has(.home) > header { padding-block: 0 }
+  main:has(.home) > footer { display: none }
+  .screen:has(.home) { min-height: calc(100svh - 54px); margin: 0 }
+  #panel.home { grid-template-areas: "title hero" "actions hero" "progress hero"; grid-template-columns: 62% 38%; padding: 8px 28px; gap: 2px 12px }
+  .home h2 { font-size: 40px }
+  .home h2 span { margin: 2px 0 4px; font-size: 11px }
+  .commands { grid-template-columns: auto auto; column-gap: 30px; font-size: 15px }
+  .commands button { min-height: 40px }
+  .commands .primary { grid-column: 1 / -1; font-size: 22px; margin: 0 }
+  .home .progress { display: none }
+  #panel.home p { font-size: 11px; margin: 0 }
+  .home figure svg { max-height: calc(100svh - 110px) }
 }

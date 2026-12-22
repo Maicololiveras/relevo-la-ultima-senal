@@ -78,7 +78,7 @@ test('walk, sprint and crouch independently of held eight-way fire', () => {
   assert.deepEqual(pad.merge(idle), idle);
 });
 
-test('held skill and short jump coexist with keyboard; cycle slots once per press', () => {
+test('one-tap skill and short jump coexist with keyboard; cycle slots once per press', () => {
   const {pad, pointer} = browser();
   pad.active = true;
   const keys = Object.freeze({...idle, right:true, weapon:3, power:7});
@@ -86,7 +86,8 @@ test('held skill and short jump coexist with keyboard; cycle slots once per pres
   pointer('Saltar', 2);
   pointer('Saltar', 2, 'pointerup');
   assert.deepEqual(pad.merge(keys), {...keys, skill:true, jump:true});
-  assert.deepEqual(pad.merge(idle), {...idle, skill:true});
+  // Holding does not repeat it.
+  assert.deepEqual(pad.merge(idle), idle);
   pointer('Impulso', 1, 'pointerup');
   for (const [weapon,power] of [[4,8],[0,6],[1,7],[2,8],[3,6]]) {
     pointer('Arma', 3);
@@ -119,4 +120,33 @@ test('inactive controls hide; clear, pause, focus loss and cancellation drop pen
   pointer('Poder', 4);
   pointer('Poder', 4, 'pointercancel');
   assert.deepEqual(pad.merge(idle), idle);
+});
+
+test('one tap rolls, enters a cavern or hops into a dash, whatever the button can do now', () => {
+  const {pad, root, pointer} = browser();
+  root.querySelector = s => { const node = root.children.find(b => b.className === s.slice(1)); node.classList ??= {toggle() {}}; return node; };
+  pad.active = true;
+  const now = {weapon:2, weaponName:'Láser', powers:[7], power:0, powerName:'', skill:'ready', skillName:'Impulso »', grounded:true, cave:false};
+  const play = label => { pointer(label, 1); pointer(label, 1, 'pointerup'); return Array.from({length:8}, () => pad.merge(idle)).map(f => ['jump','skill','down'].filter(k => f[k]).join() || '-').join(' '); };
+  pad.sync(now);
+  assert.equal(play('Rodar'), 'down - down - - - - -');
+  assert.equal(play('Impulso'), 'jump - - - - skill - -');
+  pointer('Láser', 2); assert.equal(pad.merge(idle).weapon, 3); pointer('Láser', 2, 'pointerup');
+  pointer('↻', 9, 'pointerup');
+  pad.sync({...now, grounded:false, cave:true});
+  assert.equal(play('Impulso'), 'skill - - - - - - -');
+  assert.equal(play('Entrar'), '- down - - - - - -');
+  pad.sync({...now, powers:[], skill:'none'});
+  assert.ok(root.querySelector('.touch-power').hidden && root.querySelector('.touch-skill').hidden);
+  pad.sync({...now, skillName:'Demonio'});
+  assert.equal(play('Demonio'), 'skill - - - - - - -');
+});
+
+test('a game turned a quarter keeps directions as the player sees them', () => {
+  const {pad, pointer} = browser();
+  pad.active = pad.turned = true;
+  pointer('Mover', 1, 'pointerdown', 50, 95);
+  assert.deepEqual(pad.merge(idle), {...idle, right:true, run:true});
+  pointer('Mover', 1, 'pointermove', 5, 50);
+  assert.deepEqual(pad.merge(idle), {...idle, down:true});
 });

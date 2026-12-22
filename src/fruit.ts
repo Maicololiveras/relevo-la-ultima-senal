@@ -24,6 +24,10 @@ export class FruitPowers {
     return `${[...this.unlocked].sort().join('')} · ${fruits[this.selected-6].name}`
   }
 
+  get slots():number[] { return [...this.unlocked].sort() }
+  get current():number { return this.selected }
+  get name():string { return this.selected ? fruits[this.selected-6].name : '' }
+
   before(g:Game,slot:number) {
     if(g.ending) return
     this.room=g.scene

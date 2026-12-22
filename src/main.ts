@@ -78,6 +78,8 @@ music.loop = true;
 music.volume = .24;
 const controls = new Controls(canvas, pause);
 const touch = new TouchPad(el('touch'));
+const stage = document.querySelector<HTMLElement>('.screen')!;
+const phone = matchMedia('(pointer: coarse)');
 const agents = ['Brasa', 'Tiza', 'Muro', 'Maix'] as const;
 const abilities = [
   'La más rápida · F en el aire: impulso en la dirección de movimiento.',
@@ -125,6 +127,38 @@ function notify(message: string, ms = 2500) {
   el('notice').textContent = message;
   noticeEnd = performance.now() + ms;
 }
+
+// Phones play edge to edge: wide with the controls at the sides, or tall with them under the picture.
+let turned = false;
+let asked = false;
+function layout() {
+  const playing = phone.matches && mode !== 'main' && mode !== 'select' && mode !== 'loading';
+  const tall = innerHeight > innerWidth;
+  if (!tall) turned = false;
+  touch.turned = turned;
+  if (playing) stage.dataset.layout = tall && !turned ? 'tall' : 'wide';
+  else delete stage.dataset.layout;
+  stage.classList.toggle('turned', playing && turned);
+  document.body.classList.toggle('playing', playing);
+}
+async function landscape() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await (screen.orientation as ScreenOrientation & { lock(kind: string): Promise<void> }).lock('landscape');
+    return true;
+  } catch { return false; } // iPhone offers neither.
+}
+async function turn() {
+  if (innerHeight > innerWidth && !turned && !await landscape()) turned = true;
+  else if (turned) turned = false;
+  else if (document.fullscreenElement) {
+    screen.orientation.unlock?.();
+    await document.exitFullscreen().catch(() => {});
+  } else await landscape();
+  layout();
+}
+addEventListener('resize', layout);
+phone.addEventListener('change', layout);
 
 function inputEnabled(enabled: boolean) {
   pads.clear();
@@ -377,6 +411,8 @@ function replayScene(play: (panel: HTMLElement, team: typeof game, done: () => v
 }
 
 function start(resumePost=false) {
+  // The press that starts the game may also ask for the whole screen, once.
+  if (phone.matches && !asked) { asked = true; void landscape().then(layout); }
   el('watch').hidden = true;
   game = finalBattle ? giantMission(agents[selected],agents[second],difficulty)
     : inside ? interior(inside,agents[selected],agents[second],difficulty,Math.random)
@@ -396,7 +432,6 @@ function start(resumePost=false) {
   try { storage?.setItem('relevo.difficulty',difficulty); } catch { /* Session only. */ }
   const restored = !finalBattle && resumePost
     && posts.restore(game,difficulty,entry,inside);
-  el('touch').querySelector('button.touch-skill')!.textContent = game.hero === 'Maix' ? 'Demonio' : 'Impulso »';
   panel.className = '';
   if (game.partner) setHeroSheet(game.partner.hero, wardrobe.sheet(game.partner.hero, getHeroSheet(game.partner.hero)));
   setHeroSheet(game.hero, wardrobe.sheet(game.hero, getHeroSheet(game.hero)));
@@ -487,9 +522,6 @@ function pause(reason: string) {
   if (mode !== 'play') return;
   mode = 'pause';
   pauseButton.textContent = 'Seguir';
-  if (getComputedStyle(el('touch')).display !== 'none') {
-    el('help').textContent = 'Izquierda: mover · Derecha: apuntar y disparar · Tocá Continuar para volver';
-  }
   overlay('Pausa', `${reason} · ${game.hero} · ${game.scene}`);
   panel.append(button('Continuar', resume, 'primary'),
     confirmButton('Reiniciar', '¿Reiniciar desde el principio?', () => start()), leaveButton());
@@ -501,7 +533,12 @@ function pause(reason: string) {
       panel.append(button(tag+'Subnivel '+(id%2?'A':'B')+' · '+interiorNames[id-1],()=>enterInterior(id)));
     }
   }
+  // The page header is out of sight on phones.
+  if (phone.matches) panel.append(...['volume', 'mute'].map(id => button(el(id).textContent!, () => { el(id).click(); pauseLabels(); })));
   panel.querySelector('button')!.focus({ preventScroll: true });
+}
+function pauseLabels() {
+  panel.querySelector('button:last-child')!.textContent = el('mute').textContent;
 }
 
 function finish() {
@@ -632,6 +669,12 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) navigate(choice ?? (event.code === 'Escape' ? 'back' : 'accept'));
   }
 }, true);
+
+for (const [name, label, title, act] of [['pause', '❚❚', 'Pausa', () => pause('Botón Pausa')], ['turn', '⟳', 'Girar o pantalla completa', turn]] as const) {
+  const node = button(label, () => void act(), 'touch-' + name);
+  node.setAttribute('aria-label', title);
+  el('touch').append(node);
+}
 
 const trailer = el('trailer') as HTMLDialogElement;
 const movie = trailer.querySelector('video')!;
@@ -809,7 +852,9 @@ const patrolClock = clock(() => {
   if (patrolFrame++ % 2 === 0) paintScene(ctx, patrol, look, patrolFrame, true);
 });
 
+let shownMode = mode;
 function frame(now: number) {
+  if (shownMode !== mode) { shownMode = mode; layout(); }
   patrolClock(now, mode === 'main' && !document.querySelector('dialog[open]') && !(calm.matches && patrolFrame > 0));
   if (mode !== 'play') menuInput();
   advance(now, mode === 'play');
@@ -851,7 +896,20 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
+function touchButtons() {
+  if (!touch.active || !phone.matches) return;
+  const p = game.player, maix = game.hero === 'Maix';
+  const dash = game.hero === 'Brasa' || (!!game.stage && game.gear.skill > 0);
+  touch.sync({
+    weapon: game.weapon, weaponName: weapons[game.weapon], powers: fruits.slots, power: fruits.current, powerName: fruits.name,
+    skill: maix ? (p.demonMeter === 100 && !p.demon ? 'ready' : 'wait') : !dash ? 'none' : p.dashed ? 'wait' : 'ready',
+    skillName: maix ? (p.demon ? 'Demonio 🔥' : p.demonMeter === 100 ? 'Demonio' : `Demonio ${p.demonMeter}%`) : 'Impulso »',
+    grounded: p.grounded, cave: !!caveAt(game.caves, p),
+  });
+}
+
 function updateHud() {
+  touchButtons();
   const team = game.partner ? `J1 ${statusLine(game)}  J2 ${statusLine(game.partner)}` : statusLine(game);
   updateLabel('status', `♥ ${game.lives}  ${team} · ◈ ${wardrobe.credits}`);
   updateLabel('points', `${fruits.label}  ${game.scene} · ${game.score}`);
