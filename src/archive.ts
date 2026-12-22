@@ -10,11 +10,10 @@ import { chapters } from './stories.ts';
 
 type Play = (panel: HTMLElement, team: Game, done: () => void) => void;
 const quiet = () => {};
-const volume = () => document.querySelector<HTMLVideoElement>('#trailer video')!.volume;
 const endings: Finale[] = ['Cuarentena', 'Rescate', 'Señal restaurada', 'Sol extinguido'];
 
 // Maix's diary: every scene already lived, one press away. Nothing ahead is named.
-export function openArchive(reached: number, seen: ReturnType<typeof createSeen>, replay: (play: Play) => void) {
+export function openArchive(reached: number, seen: ReturnType<typeof createSeen>, volume: () => number, replay: (play: Play) => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'archive';
   dialog.setAttribute('aria-labelledby', 'archive-title');

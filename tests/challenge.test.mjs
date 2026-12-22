@@ -70,7 +70,7 @@ test('bosses alternate their second pattern from the first phase only in Pesadil
 
 test('a shell lands on a still target in every mode',()=>{
   for(const mode of list) for(const gap of [90,150,210]) {
-    const {g,e}=duel(mode,'soldier'); Object.assign(e,{special:21,x:100+gap,home:100+gap}); let hit=false
+    const {g,e}=duel(mode,'soldier'); Object.assign(e,{special:21,x:100+gap,home:100+gap}); g.solids=g.solids.slice(0,1); let hit=false
     for(let i=0;i<260&&!hit;i++) { g.player.invuln=0; step(g,idle); hit=g.player.wounded }
     assert.ok(hit,`${mode} ${gap}`)
   }

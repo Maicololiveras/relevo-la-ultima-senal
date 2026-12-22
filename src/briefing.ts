@@ -162,7 +162,12 @@ export function prologue(panel: HTMLElement, game: Game, volume: () => number, s
       if (done) return;
       const hold = !!document.querySelector('dialog[open]');
       clip.volume = volume();
-      if (hold !== clip.paused) hold ? clip.pause() : void clip.play().catch(() => { clip.muted = true; void clip.play().catch(finish); });
+      if (hold !== clip.paused) hold ? clip.pause() : void clip.play().catch(error => {
+        // Pausing for a dialog also rejects; only a browser block needs silence.
+        if (error.name !== 'NotAllowedError') return;
+        clip.muted = true;
+        void clip.play().catch(finish);
+      });
       requestAnimationFrame(watch);
     };
     clip.onended = clip.onerror = finish;

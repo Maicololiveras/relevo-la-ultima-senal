@@ -127,7 +127,7 @@ export function createOpening(team:Team):Act[] {
   const third:Act={...base,g:war,title:'Relevo',light:'#88fff4',place:'center',length:330,line:opening[3],speaker:'Maix',tick(t) {
     if(t===0) setCrew()
     const stage=Math.max(1,10-Math.floor(t/30))
-    const g=past[stage]??=Object.assign(set(stage,team),{hero:'Maix' as Hero,partner:undefined})
+    const g=past[stage]??=Object.assign(set(stage,team),{hero:'Maix' as Hero,partner:undefined,tick:9000})
     g.tick--
     Object.assign(g.player,{x:192-(t%30)*2.4,vx:-2.4,facing:1,ax:1})
     return {x:0,world:g,tint:'#1fd6d033',shake:t%30<3?2:0,flash:pulse(t,300,30)*.5,

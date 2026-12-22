@@ -287,7 +287,7 @@ function mainMenu() {
     showRoute();
     difficultyButton.textContent = `Dificultad: ${difficulty} ›`;
   });
-  const archive = button('Archivo de Maix', () => openArchive(savedRoute().stage, seen, replayScene));
+  const archive = button('Archivo de Maix', () => openArchive(savedRoute().stage, seen, () => sound.muted ? 0 : movie.volume, replayScene));
   options.append(launch, button('Elegir personaje', selector), button('Mapa de misiones', atlas),
     button('Forja', () => openForge(wardrobe,agents[selected])), difficultyButton, route, archive, secret);
   panel.append(options, hero, bars, summary);

@@ -53,7 +53,7 @@
 // A simple local server may refuse one of many files. Start over instead of waiting forever.
 function restart() {
   let tries = 9;
-  try { tries = Number(sessionStorage.getItem('relevo.boot')) + 1; sessionStorage.setItem('relevo.boot', tries); } catch { /* Ask at once. */ }
+  try { tries = Number(sessionStorage.getItem('relevo.boot')) + 1; sessionStorage.setItem('relevo.boot', tries); } catch { tries = 9; /* Ask at once. */ }
   if (tries <= 4) return void setTimeout(() => location.reload(), 250 * tries);
   const again = Object.assign(document.createElement('button'), { textContent: 'Reintentar', className: 'primary', onclick: () => {
     try { sessionStorage.removeItem('relevo.boot'); } catch { /* Reload anyway. */ }
