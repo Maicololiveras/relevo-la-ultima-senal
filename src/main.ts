@@ -131,6 +131,7 @@ function notify(message: string, ms = 2500) {
 // Phones play edge to edge: wide with the controls at the sides, or tall with them under the picture.
 let turned = false;
 let asked = false;
+let waiting = false;
 function layout() {
   const playing = phone.matches && mode !== 'main' && mode !== 'select' && mode !== 'loading';
   const tall = innerHeight > innerWidth;
@@ -423,6 +424,9 @@ function start(resumePost=false) {
   game.weapon=weapon===5 ? 0 : weapon===6 ? 2 : weapon;
   if(game.partner)game.partner.weapon=game.weapon;
   game.gear.armor+=plates(game.gear.kit!.armor);
+  // System notices can cover a phone's first seconds: nothing moves before the player does.
+  waiting = phone.matches && mode === 'main';
+  if (waiting) game.hint = 'Tocá un control para empezar';
   coins=new Coins();
   if (!finalBattle) scatter(game, Math.random);
   director = finalBattle ? undefined : new Director(difficulty, inside ? 'cave' : game.operation ? 'operation' : 'sector', Math.random);
@@ -756,6 +760,8 @@ const advance = clock(() => {
   const origin = { x: game.player.x - offset + jitter, y: game.player.y - 10 };
   const [input, partner] = pads.read(touch.merge(controls.read(origin)), !!game.partner);
   if (mode !== 'play') return;
+  if (waiting && !(input.weapon >= 0 || Object.values(input).includes(true) || Object.values(partner).includes(true))) return;
+  waiting = false;
   fruits.before(game, input.power || partner.power);
   const previousSaved=game.saved;
   const previousPost=game.checkpoint;
